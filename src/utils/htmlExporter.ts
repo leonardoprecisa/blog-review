@@ -211,7 +211,13 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   const secondPartSections = sections.slice(2);
   const pros = Array.isArray(article.pros) ? article.pros.filter(Boolean) : [];
   const cons = Array.isArray(article.cons) ? article.cons.filter(Boolean) : [];
-  const specs = Array.isArray(article.specs) ? article.specs.filter((s) => s.label && s.value) : [];
+  const rawSpecs =
+    Array.isArray(article.specs) && article.specs.length > 0
+      ? article.specs
+      : Array.isArray(article.product?.specs)
+      ? article.product.specs
+      : [];
+  const specs = rawSpecs.filter((s) => s.label && s.value);
   const geoList = Array.isArray(article.geoHighlights) ? article.geoHighlights.filter(Boolean) : [];
   const faqs = Array.isArray(article.faqs) ? article.faqs.filter((f) => f.question && f.answer) : [];
   const reviews = Array.isArray(article.customerReviews) ? article.customerReviews : [];
@@ -247,6 +253,7 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
     article.generateToc !== false
       ? `
   <!-- ÍNDICE RETRÁTIL BOTÃO SANDUÍCHE (CANTO ESQUERDO PEQUENO) -->
+  <style>details>summary::-webkit-details-marker{display:none;}</style>
   <div style="margin: 0 0 18px 0; text-align: left;">
     <details style="display: inline-block; max-width: 100%; text-align: left;">
       <summary style="list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; background: #0b1e36; color: #ffffff; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; box-shadow: 0 2px 6px rgba(11, 30, 54, 0.16);">

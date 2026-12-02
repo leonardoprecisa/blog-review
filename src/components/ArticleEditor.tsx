@@ -143,7 +143,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   });
 
   // Estados de exportação HTML Clean & JSON-LD
-  const [compiledHtml, setCompiledHtml] = useState<string>('');
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [copiedJsonLd, setCopiedJsonLd] = useState(false);
 
@@ -353,15 +352,17 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     return JSON.stringify(schemaObj, null, 2);
   }, [liveArticleData, appOrigin]);
 
+  const liveCompiledHtml = useMemo(
+    () => compileCleanBloggerHtml(liveArticleData, appOrigin),
+    [liveArticleData, appOrigin]
+  );
+
   const handleGenerateCleanHtml = () => {
-    const html = compileCleanBloggerHtml(liveArticleData, appOrigin);
-    setCompiledHtml(html);
     setActiveTab('html');
   };
 
   const handleCopyHtml = async () => {
-    const htmlToCopy = compiledHtml || compileCleanBloggerHtml(liveArticleData, appOrigin);
-    if (!compiledHtml) setCompiledHtml(htmlToCopy);
+    const htmlToCopy = liveCompiledHtml;
     try {
       await navigator.clipboard.writeText(htmlToCopy);
       setCopiedHtml(true);
@@ -1352,7 +1353,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             id="clean-html-output"
             readOnly
             rows={18}
-            value={compiledHtml}
+            value={liveCompiledHtml}
             className="w-full p-4 rounded-2xl bg-slate-950 text-sky-300 border border-slate-800 font-mono text-xs leading-relaxed focus:outline-none shadow-inner"
           />
         </div>
