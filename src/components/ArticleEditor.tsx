@@ -46,7 +46,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [price, setPrice] = useState(article.product?.price || 'R$ 22,90');
   const [productUrl, setProductUrl] = useState(article.productUrl || 'https://mercadolivre.com.br');
   const [imageUrl, setImageUrl] = useState(
-    article.product?.images?.[0] || '/src/assets/images/airfryer_hero_1794240942459.jpg'
+    article.product?.images?.[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg'
   );
 
   // Content body

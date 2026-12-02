@@ -104,7 +104,7 @@ export default function App() {
       rating: generated.product.rating || 4.8,
       ratingStarsCount: 3,
       reviewCount: generated.product.reviewCount || 1200,
-      imageUrl: generated.product.images?.[0] || '/src/assets/images/airfryer_hero_1794240942459.jpg',
+      imageUrl: generated.product.images?.[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg',
       readTime: generated.readTime || '6 min de leitura',
       summary: generated.summary,
       fullReview: generated.sections?.[0]?.content || generated.summary,

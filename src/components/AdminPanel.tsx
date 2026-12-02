@@ -346,8 +346,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           installments: 'Em até 3x sem juros no cartão',
           images: [
             'https://http2.mlstatic.com/D_NQ_NP_656843-MLA114959652295_072026-P.webp',
-            '/src/assets/images/organizacao_cozinha_1794240943423.jpg',
-            '/src/assets/images/airfryer_hero_1794240942459.jpg',
+            '/assets/aistudio/organizacao_cozinha_1794240943423.jpg',
+            '/assets/aistudio/airfryer_hero_1794240942459.jpg',
           ],
           seller: 'Mercado Livre Oficial',
           freight: 'Frete Grátis Mercado Envios Full',
@@ -384,8 +384,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           oldPrice: 'R$ 499,00',
           installments: '10x de R$ 38,99 sem juros',
           images: [
-            '/src/assets/images/airfryer_hero_1794240942459.jpg',
-            '/src/assets/images/organizacao_cozinha_1794240943423.jpg',
+            '/assets/aistudio/airfryer_hero_1794240942459.jpg',
+            '/assets/aistudio/organizacao_cozinha_1794240943423.jpg',
           ],
           seller: 'Philco Oficial Mercado Livre',
           freight: 'Frete Grátis com Entrega Full em até 24h',

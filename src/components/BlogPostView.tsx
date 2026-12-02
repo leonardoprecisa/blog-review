@@ -71,19 +71,19 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
     // Additional lifestyle/context photos if list has fewer than 3 photos
     if (list.length < 3) {
       if (item.category === 'cozinha') {
-        if (!list.includes('/src/assets/images/organizacao_cozinha_1794240943423.jpg')) {
-          list.push('/src/assets/images/organizacao_cozinha_1794240943423.jpg');
+        if (!list.includes('/assets/aistudio/organizacao_cozinha_1794240943423.jpg')) {
+          list.push('/assets/aistudio/organizacao_cozinha_1794240943423.jpg');
         }
-        if (!list.includes('/src/assets/images/airfryer_hero_1794240942459.jpg')) {
-          list.push('/src/assets/images/airfryer_hero_1794240942459.jpg');
+        if (!list.includes('/assets/aistudio/airfryer_hero_1794240942459.jpg')) {
+          list.push('/assets/aistudio/airfryer_hero_1794240942459.jpg');
         }
       } else if (item.category === 'banheiro') {
-        if (!list.includes('/src/assets/images/chuveiro_eletrico_1794240942647.jpg')) {
-          list.push('/src/assets/images/chuveiro_eletrico_1794240942647.jpg');
+        if (!list.includes('/assets/aistudio/chuveiro_eletrico_1794240942647.jpg')) {
+          list.push('/assets/aistudio/chuveiro_eletrico_1794240942647.jpg');
         }
       } else {
-        if (!list.includes('/src/assets/images/mop_spray_limpeza_1794240943106.jpg')) {
-          list.push('/src/assets/images/mop_spray_limpeza_1794240943106.jpg');
+        if (!list.includes('/assets/aistudio/mop_spray_limpeza_1794240943106.jpg')) {
+          list.push('/assets/aistudio/mop_spray_limpeza_1794240943106.jpg');
         }
       }
     }

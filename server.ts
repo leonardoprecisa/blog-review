@@ -39,9 +39,9 @@ const KNOWN_ML_PRODUCTS: Record<string, any> = {
     oldPrice: 'R$ 499,00',
     installments: '10x de R$ 38,99 sem juros',
     images: [
-      '/src/assets/images/airfryer_hero_1794240942459.jpg',
-      '/src/assets/images/airfryer_hero_1794240942459.jpg',
-      '/src/assets/images/organizacao_cozinha_1794240943423.jpg'
+      '/assets/aistudio/airfryer_hero_1794240942459.jpg',
+      '/assets/aistudio/airfryer_hero_1794240942459.jpg',
+      '/assets/aistudio/organizacao_cozinha_1794240943423.jpg'
     ],
     seller: 'Philco Oficial Mercado Livre',
     freight: 'Frete Grátis com Entrega Full em até 24h',
@@ -72,9 +72,9 @@ const KNOWN_ML_PRODUCTS: Record<string, any> = {
     oldPrice: 'R$ 429,00',
     installments: '10x de R$ 34,99 sem juros',
     images: [
-      '/src/assets/images/chuveiro_eletrico_1794240942647.jpg',
-      '/src/assets/images/chuveiro_eletrico_1794240942647.jpg',
-      '/src/assets/images/mop_spray_limpeza_1794240943106.jpg'
+      '/assets/aistudio/chuveiro_eletrico_1794240942647.jpg',
+      '/assets/aistudio/chuveiro_eletrico_1794240942647.jpg',
+      '/assets/aistudio/mop_spray_limpeza_1794240943106.jpg'
     ],
     seller: 'Lorenzetti Oficial',
     freight: 'Frete Grátis Mercado Envios',
@@ -105,9 +105,9 @@ const KNOWN_ML_PRODUCTS: Record<string, any> = {
     oldPrice: 'R$ 89,90',
     installments: '2x de R$ 34,45 sem juros',
     images: [
-      '/src/assets/images/mop_spray_limpeza_1794240943106.jpg',
-      '/src/assets/images/mop_spray_limpeza_1794240943106.jpg',
-      '/src/assets/images/airfryer_hero_1794240942459.jpg'
+      '/assets/aistudio/mop_spray_limpeza_1794240943106.jpg',
+      '/assets/aistudio/mop_spray_limpeza_1794240943106.jpg',
+      '/assets/aistudio/airfryer_hero_1794240942459.jpg'
     ],
     seller: 'FlashLimp Loja Oficial',
     freight: 'Frete Grátis Mercado Envios Full',
@@ -224,7 +224,7 @@ async function fetchMercadoLivreProduct(targetUrl: string) {
 
     // Fallback images if fewer than 3
     if (images.length === 0) {
-      images.push('/src/assets/images/airfryer_hero_1794240942459.jpg');
+      images.push('/assets/aistudio/airfryer_hero_1794240942459.jpg');
     }
     while (images.length < 3) {
       images.push(images[0]);
@@ -294,8 +294,8 @@ app.post('/api/scrape-product', async (req, res) => {
         installments: 'Em até 3x sem juros',
         images: [
           'https://http2.mlstatic.com/D_NQ_NP_656843-MLA114959652295_072026-P.webp',
-          '/src/assets/images/organizacao_cozinha_1794240943423.jpg',
-          '/src/assets/images/airfryer_hero_1794240942459.jpg',
+          '/assets/aistudio/organizacao_cozinha_1794240943423.jpg',
+          '/assets/aistudio/airfryer_hero_1794240942459.jpg',
         ],
         seller: 'Mercado Livre Oficial',
         freight: 'Frete Grátis Mercado Envios Full',
