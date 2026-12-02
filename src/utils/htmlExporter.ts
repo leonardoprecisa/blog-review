@@ -370,7 +370,7 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
       ${specs
         .map(
           (s, idx) => `
-      <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}; border-bottom: 1px solid #e2e8f0;">
+      <tr style="background: #ffffff; border-bottom: 1px solid #e2e8f0;">
         <td style="padding: 12px 14px; font-size: 17px; font-weight: 700; color: #475569; width: 42%;">${escapeHtml(s.label)}</td>
         <td style="padding: 12px 14px; font-size: 17px; font-weight: 600; color: #0f172a; text-align: right;">${escapeHtml(s.value)}</td>
       </tr>`
@@ -400,7 +400,7 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   const verdictHtml = finalVerdict
     ? `
   <!-- VEREDITO FINAL (ABAIXO DA FICHA TÉCNICA) -->
-  <div id="veredito-final" style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 18px 20px; margin: 18px 0 28px 0;">
+  <div id="veredito-final" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 18px 20px; margin: 18px 0 28px 0;">
     <div style="font-size: 18px; font-weight: 800; color: #0b1e36; margin-bottom: 8px;">🛡️ Veredito Te.Achei</div>
     <p style="font-size: 20px; line-height: 1.6; color: #1e293b; margin: 0;">${escapeHtml(finalVerdict)}</p>
   </div>`

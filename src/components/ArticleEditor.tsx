@@ -1271,7 +1271,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
           {/* Veredito abaixo da Ficha Técnica */}
           {finalVerdict.trim() && (
-            <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/60 space-y-1.5">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
               <h4 className="text-sm font-extrabold text-[#0B1E36] dark:text-white">
                 🛡️ Veredito Te.Achei
               </h4>

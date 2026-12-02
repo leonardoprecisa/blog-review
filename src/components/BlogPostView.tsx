@@ -747,7 +747,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
 
         {/* Veredito Te.Achei (Abaixo da Ficha Técnica) */}
         {(article?.finalVerdict || item.expertVerdict) && (
-          <section className="p-5 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200 dark:border-orange-900/60 space-y-2">
+          <section className="p-5 rounded-2xl bg-white dark:bg-[#131F33] border border-slate-200/90 dark:border-slate-800 space-y-2">
             <h3 className="text-base sm:text-lg font-extrabold text-[#0B1E36] dark:text-white flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-orange-500" />
               <span>Veredito Te.Achei</span>
