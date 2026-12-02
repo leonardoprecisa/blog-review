@@ -34,6 +34,9 @@ import {
   ClipboardPaste,
   Archive,
   Wand2,
+  FileCode2,
+  HelpCircle,
+  ShieldCheck,
 } from 'lucide-react';
 import { ScrapedProduct, GeneratedArticle, ReviewItem, AnalyticsData } from '../types';
 import { ArticleEditor } from './ArticleEditor';
@@ -46,6 +49,10 @@ interface AdminPanelProps {
   publishedArticles: ReviewItem[];
 }
 
+const ZERO_HALLUCINATION_RULE = `REGRA INVIOLÁVEL CONTRA ALUCINAÇÕES: Não invente, não altere e não adicione dados técnicos ou especificações que não constem explicitamente nas informações originais fornecidas pelo Mercado Livre. Se um dado não foi encontrado, omita a seção correspondente em vez de alucinar.`;
+
+const CURRENT_YEAR = new Date().getFullYear();
+
 const DEFAULT_PROMPTS = {
   review: `Você é o principal redator e especialista em testes de produtos do portal "Te Achei" (teachei.com.br).
 Gere um Review Completo, aprofundado e altamente persuasivo para o produto:
@@ -56,11 +63,13 @@ Avaliação: {avaliacao}
 Link Oficial: "{link}"
 Descrição: "{descricao}"
 
-Diretrizes Obrigatórias:
-1. SEO Avançado: Título com alto CTR, meta description de 155 caracteres para snippets do Google, 8 a 12 tags e palavras-chave semânticas para busca orgânica e indexação em inteligências artificiais (ChatGPT, Perplexity, Gemini, SGE).
-2. GEO Brasil: Foco no consumidor brasileiro, entrega rápida Mercado Envios Full, rede elétrica 110V/220V e garantia com Nota Fiscal Eletrônica (NF-e).
-3. Posicionamento de 3 Blocos de Compra: TOPO, MEIO e FINAL do artigo.
-4. Ficha técnica completa com 8 a 12 especificações detalhadas (voltagem, potência, dimensões, peso, material, garantia).`,
+${ZERO_HALLUCINATION_RULE}
+
+Diretrizes Obrigatórias (${CURRENT_YEAR}):
+1. SEO Avançado: Título com alto CTR (sem tag H1 no corpo), meta description de até 155 caracteres para snippets do Google, palavras-chave semânticas e Schema.org JSON-LD.
+2. GEO Brasil: Foco exclusivo no consumidor brasileiro, utilizando somente informações logísticas/técnicas comprovadas nos dados coletados (omita voltagem ou itens não informados).
+3. Estrutura Editorial: Subtítulos claros em H2 e parágrafos objetivos com leitura confortável para mobile.
+4. Ficha Técnica e FAQ Integrado: Liste apenas especificações presentes no anúncio original e padronize apenas as perguntas reais coletadas do Mercado Livre (se não houver perguntas, retorne FAQ vazio).`,
 
   comparison: `Você é o especialista sênior em análises comparativas do portal "Te Achei".
 Gere uma Análise Comparativa Completa para o produto:
@@ -69,12 +78,15 @@ Categoria: "{categoria}"
 Preço: "{preco}"
 Avaliação: {avaliacao}
 Link Oficial: "{link}"
+Descrição: "{descricao}"
 
-Diretrizes Obrigatórias:
-1. Compare este produto diretamente com seus concorrentes da mesma categoria no mercado brasileiro.
-2. Destaque por que este modelo é a melhor escolha ou onde ele vence em custo-benefício.
-3. Otimização SEO e GEO Brasil para o público nacional com termos de alta intenção de compra.
-4. Ficha técnica detalhada com 8 a 12 itens e 3 blocos de compra (topo, meio e final).`,
+${ZERO_HALLUCINATION_RULE}
+
+Diretrizes Obrigatórias (${CURRENT_YEAR}):
+1. Analise os diferenciais reais deste produto para o perfil de comprador brasileiro, sem inventar dados técnicos ausentes.
+2. Destaque pontos fortes, pontos a considerar e onde o produto entrega melhor custo-benefício com base nos dados reais.
+3. Otimização SEO e GEO Brasil com subtítulos H2 e termos de alta intenção de compra.
+4. Ficha técnica fiel ao anúncio original e FAQ apenas com dúvidas reais extraídas do Mercado Livre.`,
 
   article: `Você é o editor-chefe do portal "Te Achei" especializado em guias de compra e artigos educativos.
 Gere um Guia Completo e Artigo Aprofundado sobre o produto:
@@ -83,12 +95,15 @@ Categoria: "{categoria}"
 Preço: "{preco}"
 Avaliação: {avaliacao}
 Link Oficial: "{link}"
+Descrição: "{descricao}"
 
-Diretrizes Obrigatórias:
-1. Explique como funciona, para quem é indicado, dicas de uso no cotidiano e como economizar.
-2. SEO de alto impacto com palavras-chave de intenção de compra e entidades para busca no Google e IAs.
-3. GEO Brasil: logística Full, suporte nacional e selo de compras verificadas no Mercado Livre.
-4. Ficha técnica completa de 8 a 12 itens e 3 blocos de compra distribuídos pelo artigo.`
+${ZERO_HALLUCINATION_RULE}
+
+Diretrizes Obrigatórias (${CURRENT_YEAR}):
+1. Explique para quem é indicado, cuidados práticos e critérios reais de compra baseando-se exclusivamente nos dados extraídos.
+2. SEO de alto impacto com palavras-chave de intenção de compra e subtítulos H2 (nunca usar H1).
+3. GEO Brasil: destaque somente benefícios e condições confirmadas nos dados originais.
+4. Ficha técnica fiel aos dados do Mercado Livre e FAQ exclusivamente com perguntas reais dos compradores (omita se não houver).`
 };
 
 export type AdminTab = 'search-products' | 'generator' | 'my-articles' | 'prompts' | 'visits' | 'settings';
@@ -206,6 +221,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   // State for active article being edited in WordPress/Blogger editor
   const [editingArticle, setEditingArticle] = useState<GeneratedArticle | null>(null);
+  const [initialEditorTab, setInitialEditorTab] = useState<'edit' | 'preview' | 'html'>('edit');
 
   const showNotification = (msg: string) => {
     setNotification(msg);
@@ -213,7 +229,27 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const convertReviewToGenerated = (art: ReviewItem): GeneratedArticle => {
-    if (art.articleData) return art.articleData;
+    if (art.articleData) {
+      return {
+        ...art.articleData,
+        ctaText: art.articleData.ctaText || art.articleData.topCtaText || 'COMPRAR',
+        generateToc: art.articleData.generateToc !== undefined ? art.articleData.generateToc : true,
+        comparativeProducts:
+          art.articleData.comparativeProducts && art.articleData.comparativeProducts.length > 0
+            ? art.articleData.comparativeProducts
+            : [
+                {
+                  id: `comp-${art.id}`,
+                  name: art.articleData.product?.shortTitle || art.title,
+                  price: art.priceEstimate,
+                  url: art.articleData.productUrl || art.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br',
+                  imageUrl: art.imageUrl,
+                  badge: 'Principal',
+                },
+              ],
+      };
+    }
+    const primaryUrl = art.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br';
     return {
       id: art.id,
       productId: art.id,
@@ -236,14 +272,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         categoriesList: [art.category],
         price: art.priceEstimate,
         images: [art.imageUrl],
-        originalUrl: art.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br',
+        originalUrl: primaryUrl,
         description: art.summary,
         specs: art.specs || [],
       },
-      productUrl: art.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br',
+      productUrl: primaryUrl,
+      ctaText: 'COMPRAR',
       topCtaText: 'COMPRAR',
       middleCtaText: 'COMPRAR',
       bottomCtaText: 'COMPRAR',
+      generateToc: true,
+      comparativeProducts: [
+        {
+          id: `comp-${art.id}`,
+          name: art.title,
+          price: art.priceEstimate,
+          url: primaryUrl,
+          imageUrl: art.imageUrl,
+          badge: 'Principal',
+        },
+      ],
       sections: [
         { heading: 'Análise e Desempenho', content: art.fullReview || art.summary },
         { heading: 'Veredito e Desempenho', content: art.expertVerdict || 'Produto altamente recomendado.' },
@@ -252,13 +300,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       cons: art.cons || [],
       specs: art.specs || [],
       faqs: [],
+      customerReviews: art.customerReviews,
       finalVerdict: art.expertVerdict,
       status: 'published',
       createdAt: new Date().toISOString(),
     };
   };
 
-  const handleEditArticle = (art: ReviewItem | GeneratedArticle) => {
+  const handleEditArticle = (
+    art: ReviewItem | GeneratedArticle,
+    tab: 'edit' | 'preview' | 'html' = 'edit'
+  ) => {
+    setInitialEditorTab(tab);
     if ('ratingStarsCount' in art || !('productId' in art)) {
       setEditingArticle(convertReviewToGenerated(art as ReviewItem));
     } else {
@@ -307,7 +360,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setDraftArticle(null);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
+    const timeoutId = setTimeout(() => controller.abort(), 18000);
 
     try {
       const response = await fetch('/api/scrape-product', {
@@ -330,10 +383,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       }
     } catch (err: any) {
       clearTimeout(timeoutId);
-      console.warn('Erro ao extrair, aplicando dados de contingência:', err);
+      console.warn('Erro ao extrair produto:', err);
 
       const cleanLower = productUrl.toLowerCase();
-      if (cleanLower.includes('1yamlca') || cleanLower.includes('vinho') || cleanLower.includes('concha')) {
+      if (cleanLower.includes('1yamlca')) {
         const p: ScrapedProduct = {
           title: 'Vinho Chileno Tinto Concha Y Toro Reservado Cabernet Sauvignon 750ml',
           shortTitle: 'Vinho Concha Y Toro Cabernet Sauvignon 750ml',
@@ -345,70 +398,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           oldPrice: 'R$ 34,90',
           installments: 'Em até 3x sem juros no cartão',
           images: [
-            'https://http2.mlstatic.com/D_NQ_NP_656843-MLA114959652295_072026-P.webp',
             '/assets/aistudio/organizacao_cozinha_1794240943423.jpg',
-            '/assets/aistudio/airfryer_hero_1794240942459.jpg',
           ],
           seller: 'Mercado Livre Oficial',
           freight: 'Frete Grátis Mercado Envios Full',
           description:
-            'Olha o que eu encontrei! Vinho Chileno Tinto Concha Y Toro Reservado Cabernet Sauvignon 750ml - R$ 22,90 no Mercado Livre. Taninos macios, coloração rubi intensa e aroma marcante de ameixa e baunilha.',
+            'Vinho Chileno Tinto Concha Y Toro Reservado Cabernet Sauvignon 750ml.',
           originalUrl: productUrl.trim(),
           specs: [
             { label: 'País de Origem', value: 'Chile' },
-            { label: 'Região / Terroir', value: 'Valle Central' },
-            { label: 'Vinícola / Produtor', value: 'Viña Concha y Toro S.A.' },
-            { label: 'Uva / Casta', value: '100% Cabernet Sauvignon' },
+            { label: 'Uva / Casta', value: 'Cabernet Sauvignon' },
             { label: 'Volume Líquido', value: '750 ml' },
-            { label: 'Teor Alcoólico', value: '12.5% Vol.' },
-            { label: 'Temperatura Ideal de Serviço', value: '16°C a 18°C' },
-            { label: 'Potencial de Guarda', value: '3 a 5 anos mantido em local fresco' },
-            { label: 'Tipo de Rolha', value: 'Rolha de cortiça natural' },
-            { label: 'Harmonização Recomendada', value: 'Carnes vermelhas assadas, churrasco, massas e queijos' },
-            { label: 'Procedência', value: 'Importação oficial com selo fiscal no Brasil' },
           ],
+          faqs: [],
         };
         setScrapedProduct(p);
         setSelectedProductForGen(p);
         setProductUrl('');
-        showNotification('Produto identificado com todos os dados extraídos!');
+        showNotification('Produto de demonstração carregado (sem resposta ao vivo do link).');
       } else {
-        const p: ScrapedProduct = {
-          title: 'Fritadeira Elétrica Air Fryer Philco 4 Litros Digital Chrome',
-          shortTitle: 'Air Fryer 4L Philco',
-          rating: 4.8,
-          reviewCount: 12345,
-          category: 'cozinha',
-          categoriesList: ['Casa e Cozinha', 'Eletroportáteis'],
-          price: 'R$ 389,90',
-          oldPrice: 'R$ 499,00',
-          installments: '10x de R$ 38,99 sem juros',
-          images: [
-            '/assets/aistudio/airfryer_hero_1794240942459.jpg',
-            '/assets/aistudio/organizacao_cozinha_1794240943423.jpg',
-          ],
-          seller: 'Philco Oficial Mercado Livre',
-          freight: 'Frete Grátis com Entrega Full em até 24h',
-          description:
-            'Fritadeira Air Fryer Philco 4L com cesto antiaderente Maxx Clean e display digital touch 200°C.',
-          originalUrl: productUrl.trim(),
-          specs: [
-            { label: 'Marca / Fabricante', value: 'Philco Eletrônicos Brasil' },
-            { label: 'Modelo', value: 'Air Fryer Digital Chrome 4L' },
-            { label: 'Capacidade do Cesto', value: '4.0 Litros úteis' },
-            { label: 'Potência Elétrica', value: '1500W' },
-            { label: 'Tensão / Voltagem', value: '127V ou 220V (Plugue ABNT)' },
-            { label: 'Controle de Temperatura', value: '80°C a 200°C' },
-            { label: 'Temporizador', value: '60 minutos com aviso sonoro' },
-            { label: 'Revestimento', value: 'Antiaderente cerâmico Maxx Clean livre de PFOA' },
-            { label: 'Eficiência Energética', value: 'Selo Procel A' },
-            { label: 'Garantia', value: '12 meses oficial no Brasil' },
-          ],
-        };
-        setScrapedProduct(p);
-        setSelectedProductForGen(p);
-        setProductUrl('');
-        showNotification('Produto identificado com todos os dados extraídos!');
+        showNotification('Não foi possível extrair os dados deste link agora. Verifique a URL e tente novamente.');
       }
     } finally {
       setIsScraping(false);
@@ -658,9 +667,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {editingArticle ? (
               <ArticleEditor
                 article={editingArticle}
+                initialTab={initialEditorTab}
                 onSaveDraft={handleSaveDraftFromEditor}
                 onPublish={handlePublishFromEditor}
-                onCancel={() => setEditingArticle(null)}
+                onCancel={() => {
+                  setEditingArticle(null);
+                  setInitialEditorTab('edit');
+                }}
               />
             ) : (
               <>
@@ -872,6 +885,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   <div key={i} className="flex items-center justify-between p-2.5">
                                     <span className="font-medium text-slate-500 dark:text-slate-400">{spec.label}</span>
                                     <span className="font-bold text-slate-800 dark:text-slate-200 text-right">{spec.value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Perguntas Reais Extraídas do Mercado Livre (FAQ) */}
+                          {scrapedProduct.faqs && scrapedProduct.faqs.length > 0 && (
+                            <div className="space-y-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                                <HelpCircle className="w-3.5 h-3.5 text-orange-500" />
+                                <span>Perguntas Reais de Compradores ({scrapedProduct.faqs.length}):</span>
+                              </span>
+                              <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden bg-white dark:bg-slate-900 text-xs">
+                                {scrapedProduct.faqs.map((f, i) => (
+                                  <div key={i} className="p-2.5 space-y-1">
+                                    <div className="font-bold text-slate-800 dark:text-slate-200">
+                                      P: {f.question}
+                                    </div>
+                                    <div className="text-slate-600 dark:text-slate-400">
+                                      R: {f.answer}
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -1188,16 +1223,26 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 </p>
                               </div>
 
-                              {/* Ações: Editar, Salvar Rascunho e APROVADO */}
+                              {/* Ações: Editar, HTML Clean Blogger, Salvar Rascunho e APROVADO */}
                               <div className="flex flex-wrap items-center gap-2.5 pt-2">
                                 <button
-                                  onClick={() => handleEditArticle(draftArticle)}
+                                  onClick={() => handleEditArticle(draftArticle, 'edit')}
                                   type="button"
                                   className="flex items-center gap-1.5 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                                   title="Revisar e editar texto do artigo"
                                 >
                                   <Edit3 className="w-4 h-4" />
                                   <span>Editar Artigo</span>
+                                </button>
+
+                                <button
+                                  onClick={() => handleEditArticle(draftArticle, 'html')}
+                                  type="button"
+                                  className="flex items-center gap-1.5 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                                  title="Compilar HTML Clean puro para colar no Blogger"
+                                >
+                                  <FileCode2 className="w-4 h-4 text-orange-400" />
+                                  <span>HTML Blogger</span>
                                 </button>
 
                                 <button
@@ -1306,7 +1351,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       </button>
                     </div>
 
-                    {/* Dica de Variáveis Disponíveis */}
+                    {/* Dica de Variáveis Disponíveis + Trava Antitruste */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-950 dark:text-emerald-200 flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold block">Trava Anti-Alucinação Permanente Ativa:</span>
+                        <span className="opacity-90">
+                          Mesmo ao personalizar os prompts abaixo, o servidor injeta automaticamente a diretriz obrigatória proibindo inventar ou alterar dados técnicos ausentes no anúncio do Mercado Livre.
+                        </span>
+                      </div>
+                    </div>
+
                     <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 text-xs text-blue-900 dark:text-blue-300 space-y-1">
                       <span className="font-bold block">Tags dinâmicas que você pode usar no prompt:</span>
                       <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
@@ -1403,15 +1458,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                 ID: {art.id.slice(0, 14)}...
                               </span>
 
-                              <div className="flex items-center gap-2 ml-auto">
+                              <div className="flex flex-wrap items-center gap-2 ml-auto">
                                 <button
-                                  onClick={() => handleEditArticle(art)}
+                                  onClick={() => handleEditArticle(art, 'edit')}
                                   type="button"
                                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                                   title="Editar no editor estilo WordPress/Blogger"
                                 >
                                   <Edit3 className="w-3.5 h-3.5" />
                                   <span>Editar</span>
+                                </button>
+
+                                <button
+                                  onClick={() => handleEditArticle(art, 'html')}
+                                  type="button"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                  title="Exportar HTML Clean para Blogger"
+                                >
+                                  <FileCode2 className="w-3.5 h-3.5 text-orange-400" />
+                                  <span>HTML</span>
                                 </button>
 
                                 {/* O botão Publicar vira Rascunho */}
@@ -1510,15 +1575,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                                   Tipo: {d.typeLabel || 'Artigo'}
                                 </span>
 
-                                <div className="flex items-center gap-2 ml-auto">
+                                <div className="flex flex-wrap items-center gap-2 ml-auto">
                                   <button
-                                    onClick={() => handleEditArticle(d)}
+                                    onClick={() => handleEditArticle(d, 'edit')}
                                     type="button"
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                                     title="Editar rascunho no editor"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
                                     <span>Editar</span>
+                                  </button>
+
+                                  <button
+                                    onClick={() => handleEditArticle(d, 'html')}
+                                    type="button"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                    title="Exportar HTML Clean para Blogger"
+                                  >
+                                    <FileCode2 className="w-3.5 h-3.5 text-orange-400" />
+                                    <span>HTML</span>
                                   </button>
 
                                   <button

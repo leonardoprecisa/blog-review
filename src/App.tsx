@@ -128,13 +128,16 @@ export default function App() {
       articleData: generated,
     };
 
-    const updated = [newReview, ...articlesList];
+    const updated = [newReview, ...articlesList.filter((a) => a.id !== newReview.id)];
     setArticlesList(updated);
 
     try {
       const savedCustom = localStorage.getItem('te_achei_custom_articles');
       const existing = savedCustom ? JSON.parse(savedCustom) : [];
-      localStorage.setItem('te_achei_custom_articles', JSON.stringify([newReview, ...existing]));
+      localStorage.setItem(
+        'te_achei_custom_articles',
+        JSON.stringify([newReview, ...existing.filter((a: ReviewItem) => a.id !== newReview.id)])
+      );
     } catch {}
 
     setSelectedReview(newReview);
@@ -189,9 +192,21 @@ export default function App() {
           specs: target.specs || [],
         },
         productUrl: target.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br',
+        ctaText: 'COMPRAR',
         topCtaText: 'COMPRAR',
         middleCtaText: 'COMPRAR',
         bottomCtaText: 'COMPRAR',
+        generateToc: true,
+        comparativeProducts: [
+          {
+            id: `comp-${target.id}`,
+            name: target.title,
+            price: target.priceEstimate,
+            url: target.storeLinks?.[0]?.url || 'https://produto.mercadolivre.com.br',
+            imageUrl: target.imageUrl,
+            badge: 'Principal',
+          },
+        ],
         sections: [{ heading: 'Análise Completa', content: target.fullReview || target.summary }],
         pros: target.pros || [],
         cons: target.cons || [],

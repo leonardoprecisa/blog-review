@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ArrowLeft,
   Save,
@@ -12,23 +12,31 @@ import {
   List,
   ExternalLink,
   Quote,
-  CheckCircle2,
-  Image as ImageIcon,
-  Sparkles,
   ShoppingBag,
   Tag,
-  Star,
   Trash2,
   Plus,
   MessageSquareHeart,
+  Code2,
+  Copy,
+  Check,
+  X,
+  Layers,
+  ListTree,
+  FileCode2,
+  HelpCircle,
+  UploadCloud,
+  Loader2,
 } from 'lucide-react';
-import { GeneratedArticle, ReviewItem } from '../types';
+import { CarouselProductItem, GeneratedArticle } from '../types';
+import { buildArticleJsonLd, compileCleanBloggerHtml } from '../utils/htmlExporter';
 
 interface ArticleEditorProps {
   article: GeneratedArticle;
   onSaveDraft: (updated: GeneratedArticle) => void;
   onPublish: (updated: GeneratedArticle) => void;
   onCancel: () => void;
+  initialTab?: 'edit' | 'preview' | 'html';
 }
 
 export const ArticleEditor: React.FC<ArticleEditorProps> = ({
@@ -36,8 +44,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   onSaveDraft,
   onPublish,
   onCancel,
+  initialTab = 'edit',
 }) => {
-  const [activeTab, setActiveTab] = useState<'edit' | 'preview'>('edit');
+  const [activeTab, setActiveTab] = useState<'edit' | 'preview' | 'html'>(initialTab);
 
   // Form states
   const [title, setTitle] = useState(article.title || '');
@@ -48,6 +57,31 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [imageUrl, setImageUrl] = useState(
     article.product?.images?.[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg'
   );
+  const [isHostingMainImg, setIsHostingMainImg] = useState(false);
+
+  // Caixa de Seleção do Índice Retrátil Automático
+  const [generateToc, setGenerateToc] = useState<boolean>(
+    article.generateToc !== undefined ? article.generateToc : true
+  );
+
+  // Carrossel Comparativo de Produtos (Principal + Secundários)
+  const [comparativeProducts, setComparativeProducts] = useState<CarouselProductItem[]>(() => {
+    if (article.comparativeProducts && article.comparativeProducts.length > 0) {
+      return article.comparativeProducts;
+    }
+    return [
+      {
+        id: `comp-main-${Date.now()}`,
+        name: article.product?.shortTitle || article.product?.title || article.title || 'Produto Principal',
+        price: article.product?.price || 'R$ 0,00',
+        url: article.productUrl || article.product?.originalUrl || 'https://mercadolivre.com.br',
+        imageUrl: article.product?.images?.[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg',
+        badge: 'Principal',
+      },
+    ];
+  });
+  const [isCarouselModalOpen, setIsCarouselModalOpen] = useState(false);
+  const [hostingItemIdx, setHostingItemIdx] = useState<number | null>(null);
 
   // Content body
   const [mainContent, setMainContent] = useState(() => {
@@ -63,20 +97,17 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [prosText, setProsText] = useState((article.pros || []).join('\n'));
   const [consText, setConsText] = useState((article.cons || []).join('\n'));
 
-  // CTAs
-  const [topCtaText, setTopCtaText] = useState(article.topCtaText || 'Comprar no Mercado Livre →');
-  const [middleCtaText, setMiddleCtaText] = useState(
-    article.middleCtaText || 'Ver Oferta no Mercado Livre →'
-  );
-  const [bottomCtaText, setBottomCtaText] = useState(
-    article.bottomCtaText || 'Ir para o Mercado Livre Oficial →'
+  // Campo Global Único para os Botões de Compra
+  const [ctaText, setCtaText] = useState(
+    article.ctaText || article.topCtaText || 'Ver Oferta no Mercado Livre →'
   );
   const [finalVerdict, setFinalVerdict] = useState(article.finalVerdict || '');
 
   // SEO & GEO Highlights (Indexação Google e IAs)
+  const currentYear = new Date().getFullYear();
   const [keywordsText, setKeywordsText] = useState(
     (article.keywords || [
-      'melhor produto 2025',
+      `melhor produto ${currentYear}`,
       'mercado livre full',
       'vale a pena comprar',
       'custo beneficio brasil',
@@ -85,10 +116,15 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   );
   const [geoHighlightsText, setGeoHighlightsText] = useState(
     (article.geoHighlights || [
-      'Entrega rápida Mercado Envios Full para capitais em até 24h',
-      'Compatível com rede elétrica nacional (110V/220V)',
-      'Produto novo com Nota Fiscal Eletrônica e Garantia',
+      'Envio para todo o Brasil via Mercado Envios',
+      'Compatível com padrões nacionais',
+      'Compra segura dentro da plataforma oficial',
     ]).join('\n')
+  );
+
+  // FAQs reais coletados (editáveis pelo admin sem inventar perguntas artificiais)
+  const [faqs, setFaqs] = useState<{ question: string; answer: string }[]>(
+    Array.isArray(article.faqs) ? article.faqs : []
   );
 
   // Comentários Reais de Clientes (Mercado Livre)
@@ -96,39 +132,33 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
     if (article.customerReviews && article.customerReviews.length > 0) {
       return article.customerReviews;
     }
-    return [
-      {
-        id: `rev-${Date.now()}-1`,
-        author: 'Mariana S. - São Paulo, SP',
-        rating: 5,
-        date: 'Há 5 dias',
-        title: 'Excelente produto, superou muito minhas expectativas!',
-        comment: 'Comprei pelo Mercado Livre com entrega Full e chegou no dia seguinte. Muito bem embalado e original. Recomendo!',
-        verifiedPurchase: true,
-        likesCount: 54,
-      },
-      {
-        id: `rev-${Date.now()}-2`,
-        author: 'Carlos Eduardo R. - Curitiba, PR',
-        rating: 5,
-        date: 'Há 2 semanas',
-        title: 'Melhor custo-benefício que já encontrei',
-        comment: 'Pesquisei bastante antes de fechar a compra. Material resistente, de muita qualidade e fácil de usar. Valeu cada centavo.',
-        verifiedPurchase: true,
-        likesCount: 38,
-      },
-      {
-        id: `rev-${Date.now()}-3`,
-        author: 'Juliana P. - Belo Horizonte, MG',
-        rating: 5,
-        date: 'Há 3 semanas',
-        title: 'Muito satisfeita, produto original com Nota Fiscal!',
-        comment: 'Uso com frequência e superou minhas expectativas. Vendedor atencioso e produto 100% original.',
-        verifiedPurchase: true,
-        likesCount: 29,
-      },
-    ];
+    return [];
   });
+
+  // Estados de exportação HTML Clean & JSON-LD
+  const [compiledHtml, setCompiledHtml] = useState<string>('');
+  const [copiedHtml, setCopiedHtml] = useState(false);
+  const [copiedJsonLd, setCopiedJsonLd] = useState(false);
+
+  const handleHostExternalImage = async (rawUrl: string): Promise<string> => {
+    if (!rawUrl || rawUrl.startsWith('/uploads/') || rawUrl.startsWith('/assets/')) {
+      return rawUrl;
+    }
+    try {
+      const res = await fetch('/api/host-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: rawUrl }),
+      });
+      const data = await res.json();
+      if (data.success && data.hostedUrl) {
+        return data.hostedUrl;
+      }
+    } catch {
+      // keep rawUrl if offline
+    }
+    return rawUrl;
+  };
 
   const handleUpdateReview = (index: number, field: string, value: any) => {
     setCustomerReviews((prev) =>
@@ -141,19 +171,47 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       ...prev,
       {
         id: `rev-${Date.now()}-${prev.length + 1}`,
-        author: 'Novo Comprador',
+        author: 'Comprador Verificado',
         rating: 5,
-        date: 'Hoje',
-        title: 'Ótima compra no Mercado Livre',
-        comment: 'Chegou rápido e atendeu perfeitamente ao anunciado.',
+        date: 'Recente',
+        title: 'Avaliação do produto',
+        comment: 'Comentário real copiado da página do anúncio.',
         verifiedPurchase: true,
-        likesCount: 12,
+        likesCount: 1,
       },
     ]);
   };
 
   const handleRemoveReview = (index: number) => {
     setCustomerReviews((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAddCarouselItem = () => {
+    setComparativeProducts((prev) => [
+      ...prev,
+      {
+        id: `comp-${Date.now()}-${prev.length + 1}`,
+        name: '',
+        price: 'R$ 0,00',
+        url: 'https://mercadolivre.com.br',
+        imageUrl: '/assets/aistudio/airfryer_hero_1794240942459.jpg',
+        badge: 'Alternativa',
+      },
+    ]);
+  };
+
+  const handleUpdateCarouselItem = (
+    index: number,
+    field: keyof CarouselProductItem,
+    value: string
+  ) => {
+    setComparativeProducts((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+    );
+  };
+
+  const handleRemoveCarouselItem = (index: number) => {
+    setComparativeProducts((prev) => prev.filter((_, i) => i !== index));
   };
 
   // Helper to insert formatting tags into textarea
@@ -178,7 +236,6 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
   // Build updated article object
   const buildArticleData = (newStatus: 'draft' | 'published'): GeneratedArticle => {
-    // Parse sections from markdown-like text
     const rawSections = mainContent.split(/\n(?=## )/g);
     const parsedSections = rawSections
       .map((sec) => {
@@ -211,32 +268,114 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       .map((g) => g.trim())
       .filter(Boolean);
 
+    const cleanCta = ctaText.trim() || 'Ver Oferta no Mercado Livre →';
+
+    const validCarousel = comparativeProducts
+      .filter((c) => c.name.trim().length > 0)
+      .map((c) => ({
+        ...c,
+        name: c.name.trim(),
+        price: c.price.trim() || 'Consultar',
+        url: c.url.trim() || productUrl.trim(),
+        imageUrl: c.imageUrl.trim() || imageUrl,
+      }));
+
     return {
       ...article,
       title: title.trim() || 'Artigo sem título',
       summary: summary.trim(),
       productUrl: productUrl.trim(),
-      topCtaText,
-      middleCtaText,
-      bottomCtaText,
+      ctaText: cleanCta,
+      topCtaText: cleanCta,
+      middleCtaText: cleanCta,
+      bottomCtaText: cleanCta,
+      generateToc,
+      comparativeProducts: validCarousel,
       finalVerdict: finalVerdict.trim() || summary.trim(),
-      sections: parsedSections.length > 0 ? parsedSections : [{ heading: 'Análise Geral', content: mainContent }],
+      sections:
+        parsedSections.length > 0
+          ? parsedSections
+          : [{ heading: 'Análise Geral', content: mainContent }],
       pros,
       cons,
+      faqs: faqs.filter((f) => f.question.trim() && f.answer.trim()),
       keywords: keywords.length > 0 ? keywords : ['produto recomendado', 'mercado livre', 'review brasil'],
-      geoHighlights: geoHighlights.length > 0 ? geoHighlights : ['Entrega rápida no Brasil'],
+      geoHighlights: geoHighlights.length > 0 ? geoHighlights : [],
       customerReviews,
       status: newStatus,
       product: {
         ...article.product,
         title: title.trim(),
-        shortTitle: title.trim(),
+        shortTitle: article.product?.shortTitle || title.trim(),
         price: price.trim(),
         category: category as any,
         images: [imageUrl, ...(article.product?.images?.slice(1) || [])],
         originalUrl: productUrl.trim(),
       },
     };
+  };
+
+  // JSON-LD em tempo real para conferência visual no painel administrativo
+  const liveArticleData = useMemo(
+    () => buildArticleData(article.status || 'draft'),
+    [
+      title,
+      summary,
+      category,
+      price,
+      productUrl,
+      imageUrl,
+      generateToc,
+      comparativeProducts,
+      mainContent,
+      prosText,
+      consText,
+      ctaText,
+      finalVerdict,
+      keywordsText,
+      geoHighlightsText,
+      faqs,
+      customerReviews,
+    ]
+  );
+
+  const appOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const liveJsonLdString = useMemo(() => {
+    const schemaObj = buildArticleJsonLd(liveArticleData, appOrigin);
+    return JSON.stringify(schemaObj, null, 2);
+  }, [liveArticleData, appOrigin]);
+
+  const handleGenerateCleanHtml = () => {
+    const html = compileCleanBloggerHtml(liveArticleData, appOrigin);
+    setCompiledHtml(html);
+    setActiveTab('html');
+  };
+
+  const handleCopyHtml = async () => {
+    const htmlToCopy = compiledHtml || compileCleanBloggerHtml(liveArticleData, appOrigin);
+    if (!compiledHtml) setCompiledHtml(htmlToCopy);
+    try {
+      await navigator.clipboard.writeText(htmlToCopy);
+      setCopiedHtml(true);
+      setTimeout(() => setCopiedHtml(false), 3000);
+    } catch {
+      const el = document.getElementById('clean-html-output') as HTMLTextAreaElement | null;
+      if (el) {
+        el.select();
+        document.execCommand('copy');
+        setCopiedHtml(true);
+        setTimeout(() => setCopiedHtml(false), 3000);
+      }
+    }
+  };
+
+  const handleCopyJsonLd = async () => {
+    try {
+      await navigator.clipboard.writeText(liveJsonLdString);
+      setCopiedJsonLd(true);
+      setTimeout(() => setCopiedJsonLd(false), 2500);
+    } catch {}
   };
 
   const handleSaveDraftClick = () => {
@@ -251,7 +390,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
   return (
     <div className="w-full bg-white dark:bg-[#111C2E] rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
-      {/* WordPress / Blogger Style Admin Bar */}
+      {/* Top Admin Bar */}
       <div className="bg-[#0B1E36] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
         <div className="flex items-center gap-3">
           <button
@@ -265,7 +404,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-orange-400">
-                Editor Te.Achei (estilo Blogger / WordPress)
+                Editor Te.Achei · Exportação Blogger HTML Clean
               </span>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
@@ -284,9 +423,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          {/* Mode Switcher: Editor vs Preview */}
-          <div className="flex items-center bg-white/10 p-0.5 rounded-lg border border-white/15 mr-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Mode Switcher: Editor vs Preview vs HTML Clean */}
+          <div className="flex items-center bg-white/10 p-0.5 rounded-lg border border-white/15">
             <button
               onClick={() => setActiveTab('edit')}
               type="button"
@@ -311,7 +450,28 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               <Eye className="w-3.5 h-3.5" />
               <span>Prévia</span>
             </button>
+            <button
+              onClick={handleGenerateCleanHtml}
+              type="button"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'html'
+                  ? 'bg-violet-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <FileCode2 className="w-3.5 h-3.5" />
+              <span>HTML Clean</span>
+            </button>
           </div>
+
+          <button
+            onClick={handleGenerateCleanHtml}
+            type="button"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
+          >
+            <Code2 className="w-3.5 h-3.5" />
+            <span>Gerar HTML Blogger</span>
+          </button>
 
           <button
             onClick={handleSaveDraftClick}
@@ -333,44 +493,65 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         </div>
       </div>
 
-      {activeTab === 'edit' ? (
+      {activeTab === 'edit' && (
         <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Main Editor Canvas (WordPress / Blogger style) */}
+          {/* Left Column: Main Editor Canvas */}
           <div className="lg:col-span-8 space-y-5">
-            {/* Title (H1) */}
+            {/* Caixa de Seleção do Índice Retrátil Automático (próxima ao topo do editor) */}
+            <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 cursor-pointer">
+              <div className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={generateToc}
+                  onChange={(e) => setGenerateToc(e.target.checked)}
+                  className="w-4 h-4 accent-[#FF6B00] rounded cursor-pointer"
+                />
+                <div className="flex items-center gap-1.5">
+                  <ListTree className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="text-xs sm:text-sm font-bold text-[#0B1E36] dark:text-white">
+                    Gerar Índice Retrátil Automático
+                  </span>
+                </div>
+              </div>
+              <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                {generateToc ? 'Ativado (<details> nativo)' : 'Desativado'}
+              </span>
+            </label>
+
+            {/* Title */}
             <div className="space-y-1">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Título do Artigo (H1)
+                Título Principal do Post (Exportado em texto limpo, sem H1)
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex: Melhor Air Fryer 2025: Top 10 modelos e como escolher"
+                placeholder={`Ex: Melhor Air Fryer ${currentYear}: Top modelos e análise completa`}
                 className="w-full px-4 py-3 text-lg sm:text-xl font-extrabold text-[#0B1E36] dark:text-white bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-orange-500 transition-colors"
               />
             </div>
 
-            {/* Subtitle / Summary (Lead paragraph) */}
+            {/* Subtitle / Review em 1 Minuto */}
             <div className="space-y-1">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Subtítulo / Resumo Inicial
+                Resumo Rápido ("Review em 1 Minuto")
               </label>
               <textarea
-                rows={2}
+                rows={3}
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Um breve resumo que atrai o leitor no início do artigo..."
+                placeholder="Resumo direto do produto exibido no bloco destacado de Review em 1 Minuto..."
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-orange-500 transition-colors"
               />
             </div>
 
-            {/* Formatting Toolbar (estilo Blogger / WordPress) */}
+            {/* Formatting Toolbar */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 pb-1">
-                <span>CONTEÚDO DO ARTIGO (SEÇÕES)</span>
+                <span>CONTEÚDO DO ARTIGO (SEÇÕES H2)</span>
                 <span className="font-normal text-[11px] text-slate-400">
-                  Dica: use ## para subtítulos de seções
+                  Use ## para subtítulos H2 (nunca H1 no corpo)
                 </span>
               </div>
 
@@ -447,7 +628,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                     setMainContent(
                       (prev) =>
                         prev +
-                        `\n\n[LINK DE COMPRA: Aproveite o preço verificado no Mercado Livre com entrega rápida](${productUrl})\n`
+                        `\n\n[LINK DE COMPRA: Aproveite o preço verificado no Mercado Livre](${productUrl})\n`
                     )
                   }
                   className="p-1.5 rounded bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 hover:bg-orange-200 transition-colors text-xs font-bold flex items-center gap-1 ml-auto"
@@ -461,7 +642,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               {/* Main Content Textarea */}
               <textarea
                 id="article-content-editor"
-                rows={12}
+                rows={11}
                 value={mainContent}
                 onChange={(e) => setMainContent(e.target.value)}
                 placeholder="Escreva ou edite o corpo do artigo aqui..."
@@ -470,7 +651,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             </div>
 
             {/* Prós e Contras */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div className="space-y-1">
                 <label className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   Pontos Fortes / Prós (1 por linha)
@@ -479,7 +660,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   rows={4}
                   value={prosText}
                   onChange={(e) => setProsText(e.target.value)}
-                  placeholder="Design compacto&#10;Fácil de limpar&#10;Excelente custo-benefício"
+                  placeholder="Design compacto&#10;Fácil de limpar"
                   className="w-full p-2.5 text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
                 />
               </div>
@@ -492,7 +673,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   rows={4}
                   value={consText}
                   onChange={(e) => setConsText(e.target.value)}
-                  placeholder="Cabo elétrico curto&#10;Manual poderia ser mais detalhado"
+                  placeholder="Atenção à voltagem selecionada"
                   className="w-full p-2.5 text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-rose-500"
                 />
               </div>
@@ -507,21 +688,99 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 rows={2}
                 value={finalVerdict}
                 onChange={(e) => setFinalVerdict(e.target.value)}
-                placeholder="Conclusão sobre a compra recomendada..."
+                placeholder="Conclusão objetiva baseada nas especificações originais..."
                 className="w-full p-2.5 text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-orange-500"
               />
             </div>
 
-            {/* Comentários Reais da Página do Produto (Mercado Livre) - No meio do artigo */}
+            {/* Perguntas Frequentes (FAQ Reais do Mercado Livre) */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <HelpCircle className="w-4 h-4 text-orange-500" />
+                    <span>Perguntas Frequentes Coletadas (FAQ)</span>
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Apenas dúvidas legítimas extraídas do Mercado Livre. Se vazio, a seção é omitida automaticamente.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFaqs((prev) => [...prev, { question: '', answer: '' }])
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-orange-500 hover:text-white text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Adicionar</span>
+                </button>
+              </div>
+
+              {faqs.length === 0 ? (
+                <p className="text-xs text-slate-400 italic">
+                  Nenhuma dúvida coletada na extração deste produto (seção omitida para evitar alucinações).
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {faqs.map((f, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={f.question}
+                          onChange={(e) =>
+                            setFaqs((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, question: e.target.value } : item
+                              )
+                            )
+                          }
+                          placeholder="Pergunta do comprador..."
+                          className="flex-1 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700 font-bold bg-slate-50 dark:bg-slate-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFaqs((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={f.answer}
+                        onChange={(e) =>
+                          setFaqs((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, answer: e.target.value } : item
+                            )
+                          )
+                        }
+                        placeholder="Resposta oficial..."
+                        className="w-full p-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Comentários Reais da Página do Produto (tag blockquote no HTML) */}
             <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
                     <MessageSquareHeart className="w-4 h-4 text-amber-500" />
-                    <span>Comentários Reais de Clientes (No Meio do Artigo)</span>
+                    <span>Comentários Reais de Clientes (Tag &lt;blockquote&gt;)</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Depoimentos verificados extraídos da página oficial para aumentar a autoridade e conversão.
+                    Depoimentos reais estruturados em citação semântica para credibilidade e indexação.
                   </p>
                 </div>
                 <button
@@ -553,7 +812,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                           type="text"
                           value={rev.date}
                           onChange={(e) => handleUpdateReview(idx, 'date', e.target.value)}
-                          placeholder="Data (Ex: Há 3 dias)"
+                          placeholder="Data"
                           className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-[11px] bg-slate-50 dark:bg-slate-800 w-28"
                         />
                       </div>
@@ -571,7 +830,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                       type="text"
                       value={rev.title || ''}
                       onChange={(e) => handleUpdateReview(idx, 'title', e.target.value)}
-                      placeholder="Título da avaliação (Ex: Superou expectativas!)"
+                      placeholder="Título da avaliação"
                       className="w-full px-2 py-1 rounded border border-slate-200 dark:border-slate-700 font-semibold text-[11px] bg-slate-50 dark:bg-slate-800"
                     />
 
@@ -588,9 +847,9 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Settings Panel (Sidebar do WordPress) */}
+          {/* Right Column: Settings Sidebar */}
           <div className="lg:col-span-4 space-y-5">
-            {/* Informações do Produto & Links de Afiliado */}
+            {/* Informações do Produto & Carrossel Comparativo */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <ShoppingBag className="w-4 h-4 text-orange-500" />
@@ -611,18 +870,45 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 />
               </div>
 
-              {/* Preço Exibido */}
-              <div className="space-y-1">
+              {/* Preço Exibido + Botão Configurar Carrossel Comparativo */}
+              <div className="space-y-2">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Preço em Destaque:
+                  Faixa de Preço / Preço em Destaque:
                 </label>
                 <input
                   type="text"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder="R$ 22,90"
+                  placeholder="R$ 389,90"
                   className="w-full px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500"
                 />
+
+                {/* Botão do Carrossel de Produtos logo abaixo da faixa de preço */}
+                <button
+                  type="button"
+                  onClick={() => setIsCarouselModalOpen(true)}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#0B1E36] hover:bg-[#132E52] text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5 text-orange-400" />
+                  <span>+ Configurar Carrossel Comparativo ({comparativeProducts.length})</span>
+                </button>
+              </div>
+
+              {/* Unificação de Botões: Campo Global Único */}
+              <div className="space-y-1 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Texto dos Botões de Compra (Global):
+                </label>
+                <input
+                  type="text"
+                  value={ctaText}
+                  onChange={(e) => setCtaText(e.target.value)}
+                  placeholder="Ver Oferta no Mercado Livre →"
+                  className="w-full px-3 py-2 text-xs font-bold text-[#FF6B00] bg-white dark:bg-slate-800 border border-orange-300 dark:border-orange-900 rounded-lg focus:outline-none focus:border-orange-500"
+                />
+                <p className="text-[10px] text-slate-400">
+                  Herdado automaticamente por todos os botões do post (carrosséis, resumo e card central).
+                </p>
               </div>
 
               {/* Categoria */}
@@ -642,163 +928,446 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 </select>
               </div>
 
-              {/* Imagem do Produto */}
+              {/* Imagem do Produto (Hospedagem Ativa) */}
               <div className="space-y-2">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Imagem Principal do Artigo:
+                  Imagem Principal (Hospedagem Ativa):
                 </label>
                 <div className="w-full aspect-16/10 rounded-xl overflow-hidden bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 flex items-center justify-center">
                   <img
                     src={imageUrl}
-                    alt={title}
+                    alt={`Foto do produto ${title}`}
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="URL da imagem (Mercado Livre)"
-                  className="w-full px-3 py-2 text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500"
-                />
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="URL da imagem"
+                    className="flex-1 px-2.5 py-1.5 text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={isHostingMainImg}
+                    onClick={async () => {
+                      setIsHostingMainImg(true);
+                      const hosted = await handleHostExternalImage(imageUrl);
+                      setImageUrl(hosted);
+                      setIsHostingMainImg(false);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                    title="Baixar e hospedar imagem no servidor interno do app"
+                  >
+                    {isHostingMainImg ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <UploadCloud className="w-3 h-3" />
+                    )}
+                    <span>Hospedar</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Customização dos 3 Botões de Compra (Topo, Meio, Final) */}
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Textos dos 3 Botões de Compra
-              </h4>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-slate-500">1. Botão do Topo:</label>
-                <input
-                  type="text"
-                  value={topCtaText}
-                  onChange={(e) => setTopCtaText(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-slate-500">2. Botão do Meio:</label>
-                <input
-                  type="text"
-                  value={middleCtaText}
-                  onChange={(e) => setMiddleCtaText(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-slate-500">3. Botão do Final:</label>
-                <input
-                  type="text"
-                  value={bottomCtaText}
-                  onChange={(e) => setBottomCtaText(e.target.value)}
-                  className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
-                />
-              </div>
-            </div>
-
-            {/* Configuração de SEO & GEO Brasil (Para Indexação no Google e IAs) */}
+            {/* Configuração de SEO & GEO Brasil */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Tag className="w-4 h-4 text-orange-500" />
-                <span>SEO & GEO Brasil (Google & IAs)</span>
+                <span>SEO & GEO Brasil (Selos ✓)</span>
               </h4>
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Palavras-Chave / Tags de Busca:
+                  Palavras-Chave / Tags (usadas no alt das imagens e Schema.org):
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={keywordsText}
                   onChange={(e) => setKeywordsText(e.target.value)}
-                  placeholder="melhor air fryer 2025, mercado livre full, custo beneficio, review brasil"
+                  placeholder="melhor air fryer 2026, mercado livre full"
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500 font-mono"
                 />
-                <p className="text-[10px] text-slate-400">
-                  Separadas por vírgula. Indexadas em Schema.org para o Google e IAs.
-                </p>
               </div>
 
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Destaques de GEO Brasil (1 por linha):
+                  Selos GEO Brasil (1 por linha — viram selos ✓):
                 </label>
                 <textarea
                   rows={3}
                   value={geoHighlightsText}
                   onChange={(e) => setGeoHighlightsText(e.target.value)}
-                  placeholder="Entrega rápida Full para capitais em 24h&#10;Voltagem 110V/220V padrão brasileiro&#10;Garantia com Nota Fiscal Eletrônica"
+                  placeholder="Entrega rápida Full no Brasil&#10;Voltagem padrão ABNT"
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500 font-mono"
                 />
               </div>
             </div>
+
+            {/* Visualização em Tempo Real do Schema.org JSON-LD */}
+            <div className="p-4 rounded-2xl bg-slate-950 text-emerald-300 border border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                  <Code2 className="w-4 h-4" />
+                  <span>Schema.org JSON-LD (Tempo Real)</span>
+                </h4>
+                <button
+                  type="button"
+                  onClick={handleCopyJsonLd}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold cursor-pointer"
+                >
+                  {copiedJsonLd ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-400" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copiar</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-400 leading-snug">
+                Validação visual dos dados estruturados lidos pelo Google e por IAs (Article, Product{faqs.length > 0 ? ', FAQPage' : ''}).
+              </p>
+              <textarea
+                readOnly
+                rows={8}
+                value={liveJsonLdString}
+                className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[10px] font-mono text-emerald-300 leading-relaxed focus:outline-none"
+              />
+            </div>
+
+            {/* Botão Direto de Exportação HTML Clean */}
+            <button
+              type="button"
+              onClick={handleGenerateCleanHtml}
+              className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
+            >
+              <FileCode2 className="w-4 h-4" />
+              <span>Exportar HTML Clean para Blogger</span>
+            </button>
           </div>
         </div>
-      ) : (
-        /* Live Preview Tab */
-        <div className="p-6 max-w-3xl mx-auto space-y-6">
-          {/* Horizontal Product Banner in Preview */}
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center gap-4">
-            <div className="w-28 h-28 rounded-xl bg-white dark:bg-slate-800 p-2 shrink-0 border border-slate-200 dark:border-slate-700 flex items-center justify-center">
-              <img src={imageUrl} alt={title} className="w-full h-full object-contain" />
+      )}
+
+      {activeTab === 'preview' && (
+        <div className="p-5 sm:p-8 max-w-3xl mx-auto space-y-6">
+          {/* 1. Carrossel Horizontal no Topo */}
+          <div className="space-y-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              1. Carrossel Horizontal de Produtos (Topo)
+            </span>
+            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+              {comparativeProducts.map((cp, idx) => (
+                <div
+                  key={cp.id || idx}
+                  className="shrink-0 w-[44%] min-w-[155px] max-w-[220px] snap-start rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-xs"
+                >
+                  <div className="h-32 bg-slate-50 dark:bg-slate-800 relative">
+                    <img
+                      src={cp.imageUrl}
+                      alt={`Foto do produto ${cp.name}`}
+                      className="w-full h-full object-cover"
+                    />
+                    {cp.badge && (
+                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#0B1E36] text-white text-[10px] font-bold">
+                        {cp.badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-3 space-y-1.5">
+                    <div className="text-xs font-bold text-[#0B1E36] dark:text-white line-clamp-2">
+                      {cp.name}
+                    </div>
+                    <div className="text-sm font-extrabold text-[#FF6B00]">{cp.price}</div>
+                    <span className="block text-center py-1.5 px-2 rounded-full bg-[#FF6B00] text-white text-[11px] font-extrabold">
+                      {ctaText}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="space-y-1.5 text-center sm:text-left flex-1">
-              <h4 className="text-base font-bold text-[#0B1E36] dark:text-white leading-tight">
-                {title}
-              </h4>
-              <div className="text-lg font-black text-[#0B1E36] dark:text-white">
-                {price}
-              </div>
+          </div>
+
+          {/* 2. Título limpo (sem H1) + Review em 1 Minuto */}
+          <div className="space-y-3">
+            <div className="text-2xl font-extrabold text-[#0B1E36] dark:text-white leading-tight">
+              {title}
+            </div>
+            <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border-2 border-orange-300 dark:border-orange-800 space-y-2.5">
+              <span className="text-xs font-black uppercase text-orange-700 dark:text-orange-400">
+                ⚡ Review em 1 Minuto
+              </span>
+              <p className="text-lg text-slate-800 dark:text-slate-100 leading-relaxed">
+                {summary}
+              </p>
               <a
                 href={productUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#FF6B00] text-white font-bold text-xs shadow-md"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#FF6B00] text-white font-bold text-xs"
               >
-                <span>{topCtaText}</span>
+                <span>{ctaText}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
 
+          {/* 3. Índice Retrátil */}
+          {generateToc && (
+            <details className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+              <summary className="text-sm font-bold text-[#0B1E36] dark:text-white cursor-pointer">
+                📑 Índice do Artigo (Toque para navegar)
+              </summary>
+              <ul className="mt-2 pl-5 list-disc text-sm text-blue-600 dark:text-blue-400 space-y-1">
+                <li>Review em 1 Minuto</li>
+                <li>Galeria de Fotos ({currentYear})</li>
+                <li>Análise e Especificações</li>
+              </ul>
+            </details>
+          )}
+
+          {/* 4. Foto + Selo 2026 */}
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-[#0B1E36] dark:text-white">{title}</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-300">{summary}</p>
+            <div className="w-full h-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 flex items-center justify-center">
+              <img
+                src={imageUrl}
+                alt={`Foto do produto ${title}`}
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">
+              📅 Atualizado em {currentYear}
+            </span>
           </div>
 
-          <div className="prose dark:prose-invert text-xs sm:text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
+          <div className="prose dark:prose-invert text-base text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
             {mainContent}
           </div>
 
-          {/* Prévia dos Comentários Reais */}
-          {customerReviews && customerReviews.length > 0 && (
+          {/* 10. Prévia dos Comentários em Blockquote */}
+          {customerReviews.length > 0 && (
             <div className="pt-4 space-y-3 border-t border-slate-200 dark:border-slate-800">
-              <h4 className="text-sm font-bold text-[#0B1E36] dark:text-white flex items-center gap-1.5">
-                <MessageSquareHeart className="w-4 h-4 text-orange-500" />
-                <span>Opiniões de quem comprou ({customerReviews.length})</span>
+              <h4 className="text-sm font-bold text-[#0B1E36] dark:text-white">
+                Opiniões de Compradores ({customerReviews.length})
               </h4>
-              <div className="space-y-2">
-                {customerReviews.map((rev, i) => (
-                  <div
-                    key={i}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between font-bold text-slate-800 dark:text-slate-200">
-                      <span>{rev.author}</span>
-                      <span className="text-amber-500">★★★★★</span>
-                    </div>
-                    {rev.title && <div className="font-semibold text-slate-900 dark:text-slate-100">"{rev.title}"</div>}
-                    <p className="text-slate-600 dark:text-slate-400">{rev.comment}</p>
+              {customerReviews.map((rev, i) => (
+                <blockquote
+                  key={i}
+                  className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-l-orange-500 text-sm space-y-1"
+                >
+                  <div className="font-bold text-slate-800 dark:text-slate-200">
+                    {rev.author} · <span className="text-amber-500">★★★★★</span>
                   </div>
-                ))}
-              </div>
+                  <p className="text-slate-600 dark:text-slate-300">{rev.comment}</p>
+                </blockquote>
+              ))}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === 'html' && (
+        <div className="p-5 sm:p-7 space-y-5 max-w-4xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-800 p-4 rounded-2xl">
+            <div>
+              <h3 className="text-base sm:text-lg font-extrabold text-[#0B1E36] dark:text-white flex items-center gap-2">
+                <FileCode2 className="w-5 h-5 text-violet-600" />
+                <span>Código HTML Clean Pronto para o Blogger</span>
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                HTML + CSS puro inline (sem classes do painel, fonte 20px confortável, carrossel comparativo no topo/final, índice retrátil e JSON-LD oculto).
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopyHtml}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition-all active:scale-95 cursor-pointer shrink-0"
+            >
+              {copiedHtml ? (
+                <>
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>CÓDIGO HTML COPIADO ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>COPIAR CÓDIGO HTML COMPLETO</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          <textarea
+            id="clean-html-output"
+            readOnly
+            rows={18}
+            value={compiledHtml}
+            className="w-full p-4 rounded-2xl bg-slate-950 text-sky-300 border border-slate-800 font-mono text-xs leading-relaxed focus:outline-none shadow-inner"
+          />
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL FLUTUANTE: CONFIGURAR CARROSSEL COMPARATIVO DE PRODUTOS             */}
+      {/* ========================================================================= */}
+      {isCarouselModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#111C2E] w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[88vh]">
+            <div className="bg-[#0B1E36] text-white px-5 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-orange-400" />
+                <div>
+                  <h4 className="text-sm sm:text-base font-extrabold">
+                    Configurar Carrossel Comparativo
+                  </h4>
+                  <p className="text-[11px] text-slate-300">
+                    Gerencie os produtos exibidos lado a lado no topo e no rodapé do post.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCarouselModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
+              {comparativeProducts.map((item, idx) => (
+                <div
+                  key={item.id || idx}
+                  className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                      Item #{idx + 1} do Carrossel
+                    </span>
+                    {comparativeProducts.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCarouselItem(idx)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remover</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-500">Nome do Produto:</label>
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) => handleUpdateCarouselItem(idx, 'name', e.target.value)}
+                        placeholder="Ex: Air Fryer Mondial 4L"
+                        className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-500">Preço:</label>
+                        <input
+                          type="text"
+                          value={item.price}
+                          onChange={(e) => handleUpdateCarouselItem(idx, 'price', e.target.value)}
+                          placeholder="R$ 349,90"
+                          className="w-full px-3 py-2 text-xs font-bold rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-slate-500">Selo (opcional):</label>
+                        <input
+                          type="text"
+                          value={item.badge || ''}
+                          onChange={(e) => handleUpdateCarouselItem(idx, 'badge', e.target.value)}
+                          placeholder="Mais Barato"
+                          className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500">Link de Afiliado / Produto:</label>
+                    <input
+                      type="url"
+                      value={item.url}
+                      onChange={(e) => handleUpdateCarouselItem(idx, 'url', e.target.value)}
+                      placeholder="https://meli.la/..."
+                      className="w-full px-3 py-2 text-xs rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500">URL da Imagem:</label>
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name || 'Preview'}
+                        className="w-10 h-10 rounded-lg object-contain bg-white border border-slate-200 shrink-0"
+                      />
+                      <input
+                        type="url"
+                        value={item.imageUrl}
+                        onChange={(e) => handleUpdateCarouselItem(idx, 'imageUrl', e.target.value)}
+                        placeholder="https://..."
+                        className="flex-1 px-3 py-2 text-xs rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                      />
+                      <button
+                        type="button"
+                        disabled={hostingItemIdx === idx}
+                        onClick={async () => {
+                          setHostingItemIdx(idx);
+                          const hosted = await handleHostExternalImage(item.imageUrl);
+                          handleUpdateCarouselItem(idx, 'imageUrl', hosted);
+                          setHostingItemIdx(null);
+                        }}
+                        className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                        title="Baixar e hospedar imagem no servidor"
+                      >
+                        {hostingItemIdx === idx ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <UploadCloud className="w-3.5 h-3.5" />
+                        )}
+                        <span>Hospedar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={handleAddCarouselItem}
+                className="w-full py-3 rounded-2xl border-2 border-dashed border-orange-300 dark:border-orange-800 text-[#FF6B00] font-bold text-xs sm:text-sm hover:bg-orange-50 dark:hover:bg-orange-950/20 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>Adicionar Produto Secundário ao Carrossel</span>
+              </button>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setIsCarouselModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#E85D00] text-white font-extrabold text-xs sm:text-sm shadow-sm cursor-pointer"
+              >
+                Concluir Carrossel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

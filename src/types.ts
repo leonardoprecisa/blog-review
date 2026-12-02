@@ -9,6 +9,15 @@ export interface ProductReviewComment {
   likesCount?: number;
 }
 
+export interface CarouselProductItem {
+  id: string;
+  name: string;
+  price: string;
+  url: string;
+  imageUrl: string;
+  badge?: string;
+}
+
 export interface ScrapedProduct {
   title: string;
   shortTitle: string;
@@ -26,6 +35,7 @@ export interface ScrapedProduct {
   description: string;
   specs?: { label: string; value: string }[];
   customerReviews?: ProductReviewComment[];
+  faqs?: { question: string; answer: string }[];
 }
 
 export interface GeneratedArticle {
@@ -43,9 +53,12 @@ export interface GeneratedArticle {
   summary: string;
   product: ScrapedProduct;
   productUrl: string;
+  ctaText?: string;
   topCtaText: string;
   middleCtaText: string;
   bottomCtaText: string;
+  generateToc?: boolean;
+  comparativeProducts?: CarouselProductItem[];
   sections: { heading: string; content: string }[];
   pros: string[];
   cons: string[];

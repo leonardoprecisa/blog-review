@@ -42,6 +42,9 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
   const article = item.articleData;
+  const currentYear = new Date().getFullYear();
+  const ctaLabel = (article?.ctaText || article?.topCtaText || 'COMPRAR').trim();
+  const comparativeList = article?.comparativeProducts || [];
 
   const handleShare = () => {
     navigator.clipboard?.writeText(window.location.href);
@@ -97,7 +100,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         id: 'rev-def-1',
         author: 'Mariana S.',
         rating: 5,
-        date: '18 de janeiro de 2025',
+        date: `18 de janeiro de ${currentYear}`,
         title: 'Excelente produto, superou muito minhas expectativas!',
         comment: `Comprei pelo Mercado Livre e a experiência foi nota 10. O produto é muito bem acabado, funciona perfeitamente no dia a dia e a entrega Full chegou super rápida no dia seguinte bem embalado. Recomendo muito!`,
         verifiedPurchase: true,
@@ -107,7 +110,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         id: 'rev-def-2',
         author: 'Carlos Eduardo R.',
         rating: 5,
-        date: '4 de fevereiro de 2025',
+        date: `4 de fevereiro de ${currentYear}`,
         title: 'Melhor custo-benefício que já encontrei',
         comment:
           'Pesquisei bastante antes de fechar a compra. Material resistente, de muita qualidade e fácil de usar. Valeu cada centavo investido.',
@@ -118,7 +121,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         id: 'rev-def-3',
         author: 'Juliana P. Albuquerque',
         rating: 5,
-        date: '28 de janeiro de 2025',
+        date: `28 de janeiro de ${currentYear}`,
         title: 'Muito satisfeita, produto original com Nota Fiscal!',
         comment:
           'Uso com frequência e superou minhas expectativas. Vendedor atencioso e produto 100% original. Podem comprar sem medo!',
@@ -129,7 +132,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         id: 'rev-def-4',
         author: 'Rafael M. Silveira',
         rating: 5,
-        date: '10 de fevereiro de 2025',
+        date: `10 de fevereiro de ${currentYear}`,
         title: 'Excelente acabamento e entrega impecável',
         comment:
           'Chegou em menos de 24h pelo Full. Testei todas as funções e corresponde perfeitamente ao anúncio. Recomendo a todos!',
@@ -206,7 +209,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
 
   const defaultKeywords = [
     item.title.toLowerCase(),
-    `melhor ${item.category} 2025`,
+    `melhor ${item.category} ${currentYear}`,
     `${item.category} custo beneficio`,
     'mercado livre entrega full',
     'comprar com desconto oficial',
@@ -253,60 +256,76 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
       document.head.appendChild(scriptTag);
     }
 
+    const graph: any[] = [
+      {
+        '@type': 'Article',
+        '@id': `https://teachei.com.br/artigo/${item.id}#article`,
+        headline: article?.title || item.title,
+        description: article?.metaDescription || article?.summary || item.summary,
+        image: item.imageUrl,
+        datePublished: article?.createdAt || `${currentYear}-01-15T08:00:00-03:00`,
+        dateModified: new Date().toISOString(),
+        inLanguage: 'pt-BR',
+        author: {
+          '@type': 'Organization',
+          name: 'Te.Achei - Recomendações e Reviews',
+          url: 'https://teachei.com.br',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Te.Achei',
+          logo: {
+            '@type': 'ImageObject',
+            url: 'https://teachei.com.br/logo.png',
+          },
+        },
+        keywords: keywordsList.join(', '),
+      },
+      {
+        '@type': 'Product',
+        '@id': `https://teachei.com.br/artigo/${item.id}#product`,
+        name: article?.product?.title || item.title,
+        image: item.imageUrl,
+        description: article?.summary || item.summary,
+        category: item.category,
+        offers: {
+          '@type': 'Offer',
+          price: bestPrice.replace(/[^0-9,.]/g, '').replace(',', '.') || '0.00',
+          priceCurrency: 'BRL',
+          availability: 'https://schema.org/InStock',
+          url: productUrl,
+          seller: {
+            '@type': 'Organization',
+            name: 'Mercado Livre Oficial',
+          },
+        },
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: item.rating,
+          reviewCount: item.reviewCount,
+          bestRating: 5,
+          worstRating: 1,
+        },
+      },
+    ];
+
+    if (article?.faqs && article.faqs.length > 0) {
+      graph.push({
+        '@type': 'FAQPage',
+        mainEntity: article.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
+      });
+    }
+
     const structuredData = {
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'Article',
-          '@id': `https://teachei.com.br/artigo/${item.id}#article`,
-          headline: article?.title || item.title,
-          description: article?.metaDescription || article?.summary || item.summary,
-          image: item.imageUrl,
-          datePublished: article?.createdAt || '2025-01-15T08:00:00-03:00',
-          dateModified: new Date().toISOString(),
-          inLanguage: 'pt-BR',
-          author: {
-            '@type': 'Organization',
-            name: 'Te.Achei - Recomendações e Reviews',
-            url: 'https://teachei.com.br',
-          },
-          publisher: {
-            '@type': 'Organization',
-            name: 'Te.Achei',
-            logo: {
-              '@type': 'ImageObject',
-              url: 'https://teachei.com.br/logo.png',
-            },
-          },
-          keywords: keywordsList.join(', '),
-        },
-        {
-          '@type': 'Product',
-          '@id': `https://teachei.com.br/artigo/${item.id}#product`,
-          name: article?.product?.title || item.title,
-          image: item.imageUrl,
-          description: article?.summary || item.summary,
-          category: item.category,
-          offers: {
-            '@type': 'Offer',
-            price: bestPrice.replace(/[^0-9,.]/g, '').replace(',', '.') || '0.00',
-            priceCurrency: 'BRL',
-            availability: 'https://schema.org/InStock',
-            url: productUrl,
-            seller: {
-              '@type': 'Organization',
-              name: 'Mercado Livre Oficial',
-            },
-          },
-          aggregateRating: {
-            '@type': 'AggregateRating',
-            ratingValue: item.rating,
-            reviewCount: item.reviewCount,
-            bestRating: 5,
-            worstRating: 1,
-          },
-        },
-      ],
+      '@graph': graph,
     };
 
     scriptTag.text = JSON.stringify(structuredData);
@@ -321,10 +340,14 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
     };
   }, [item, article, keywordsList, bestPrice, productUrl]);
 
+  const imageAltText = `Foto do produto ${article?.product?.title || item.title}${
+    keywordsList[0] ? ` - ${keywordsList[0]}` : ''
+  }`;
+
   /**
    * Reusable Horizontal Buy Card:
    * - Photo at left spans at least 55% of the card, touching all edges (p-0)
-   * - Right side has title, rating, price (same font size as title), and button strictly labeled "COMPRAR"
+   * - Right side has title, rating, price (same font size as title), and unified CTA label
    */
   const renderProductBuyCard = (keyLabel: string) => (
     <section
@@ -335,13 +358,13 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
       <div className="w-[55%] sm:w-[55%] min-w-[55%] max-w-[55%] h-full p-0 overflow-hidden bg-slate-50 dark:bg-slate-900/60 flex items-center justify-center">
         <img
           src={productImagesList[0] || item.imageUrl}
-          alt={item.title}
+          alt={imageAltText}
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
         />
       </div>
 
-      {/* Conteúdo à direita: Título, Avaliação, Preço (mesmo tamanho do título) e Botão COMPRAR */}
+      {/* Conteúdo à direita: Título, Avaliação, Preço (mesmo tamanho do título) e Botão CTA */}
       <div className="w-[45%] flex flex-col justify-between p-2.5 sm:p-4 text-left">
         <div className="space-y-1">
           <h3 className="text-xs sm:text-base font-bold text-[#0B1E36] dark:text-white leading-tight line-clamp-2">
@@ -362,7 +385,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
           </div>
         </div>
 
-        {/* Botão com texto estrito 'COMPRAR' */}
+        {/* Botão com texto unificado */}
         <div className="pt-2">
           <a
             href={productUrl}
@@ -370,13 +393,66 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
             rel="noopener noreferrer"
             className="w-full inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-full bg-[#FF6B00] hover:bg-[#E85D00] text-white font-black text-xs sm:text-sm shadow-md shadow-orange-500/25 transition-all active:scale-95 cursor-pointer"
           >
-            <span>COMPRAR</span>
+            <span>{ctaLabel}</span>
             <ExternalLink className="w-3 h-3 stroke-[2.5]" />
           </a>
         </div>
       </div>
     </section>
   );
+
+  const renderComparativeCarousel = (keyLabel: string) => {
+    if (comparativeList.length <= 1) {
+      return renderProductBuyCard(keyLabel);
+    }
+    return (
+      <section key={keyLabel} className="space-y-2.5">
+        <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Comparativo Rápido
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
+          {comparativeList.map((cp) => (
+            <div
+              key={`${keyLabel}-${cp.id}`}
+              className="flex-none w-[43%] sm:w-[220px] snap-start rounded-2xl bg-white dark:bg-[#131F33] border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs flex flex-col"
+            >
+              <div className="w-full aspect-square bg-slate-50 dark:bg-slate-900/60 overflow-hidden">
+                <img
+                  src={cp.imageUrl || productImagesList[0] || item.imageUrl}
+                  alt={`Foto do produto ${cp.name}`}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-3 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  {cp.badge && (
+                    <span className="inline-block text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 mb-1">
+                      {cp.badge}
+                    </span>
+                  )}
+                  <div className="text-xs sm:text-sm font-bold text-[#0B1E36] dark:text-white line-clamp-2 leading-tight">
+                    {cp.name}
+                  </div>
+                  <div className="text-xs sm:text-sm font-extrabold text-[#FF6B00] mt-1">
+                    {cp.price}
+                  </div>
+                </div>
+                <a
+                  href={cp.url || productUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-full bg-[#FF6B00] hover:bg-[#E85D00] text-white font-black text-[11px] sm:text-xs shadow-xs transition-all"
+                >
+                  <span>{ctaLabel}</span>
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  };
 
   const currentReview = reviewsList[currentReviewIndex] || reviewsList[0];
   const activeImage = productImagesList[activePhotoIndex] || item.imageUrl;
@@ -432,9 +508,9 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 space-y-8">
         {/* ========================================================================= */}
-        {/* 1. CARD HORIZONTAL DO PRODUTO (NO TOPO)                                    */}
+        {/* 1. CARROSSEL COMPARATIVO / CARD DO PRODUTO (NO TOPO)                      */}
         {/* ========================================================================= */}
-        {renderProductBuyCard('top-card')}
+        {renderComparativeCarousel('top-card')}
 
         {/* ========================================================================= */}
         {/* 2. TÍTULO E SUBTÍTULO                                                     */}
@@ -449,15 +525,33 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
           </p>
         </header>
 
+        {/* Índice Retrátil Automático (quando ativado e houver seções) */}
+        {article?.generateToc !== false && article?.sections && article.sections.length > 0 && (
+          <details className="rounded-2xl bg-white dark:bg-[#131F33] border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
+            <summary className="text-sm sm:text-base font-extrabold text-[#0B1E36] dark:text-white cursor-pointer select-none">
+              Índice do Conteúdo (Toque para expandir)
+            </summary>
+            <ol className="mt-3 pl-5 list-decimal space-y-1.5 text-sm sm:text-base font-medium text-slate-600 dark:text-slate-300">
+              {article.sections.map((s, idx) => (
+                <li key={idx}>
+                  <a href={`#sec-${idx + 1}`} className="hover:text-[#FF6B00] transition-colors">
+                    {s.heading}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+
         {/* ========================================================================= */}
-        {/* 3. SLIDER DE FOTOS DO PRODUTO + "Atualizado 2025"                         */}
+        {/* 3. SLIDER DE FOTOS DO PRODUTO + Selo Atualizado                           */}
         {/* ========================================================================= */}
         <section className="space-y-3">
           {/* Main Slider Display */}
           <div className="relative group w-full aspect-16/10 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
             <img
               src={activeImage}
-              alt={item.title}
+              alt={imageAltText}
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain p-2 transition-all duration-300"
             />
@@ -515,7 +609,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
                 >
                   <img
                     src={imgUrl}
-                    alt={`Miniatura ${i + 1}`}
+                    alt={`${imageAltText} - foto ${i + 1}`}
                     className="w-full h-full object-contain"
                   />
                 </button>
@@ -523,10 +617,10 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
             </div>
           )}
 
-          {/* "Atualizado 2025" */}
+          {/* Selo Cronológico Dinâmico */}
           <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-600 dark:text-slate-300 pl-1">
             <Calendar className="w-4 h-4 text-orange-500" />
-            <span>Atualizado 2025</span>
+            <span>Atualizado {currentYear}</span>
           </div>
         </section>
 
@@ -536,7 +630,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         <section className="space-y-6 text-slate-800 dark:text-slate-200 leading-relaxed text-lg sm:text-xl">
           {article?.sections && article.sections.length > 0 ? (
             article.sections.slice(0, 2).map((sec, idx) => (
-              <div key={idx} className="space-y-3">
+              <div key={idx} id={`sec-${idx + 1}`} className="space-y-3">
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1E36] dark:text-white pt-2">
                   {sec.heading}
                 </h2>
@@ -566,7 +660,7 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         {article?.sections && article.sections.length > 2 && (
           <section className="space-y-6 text-slate-800 dark:text-slate-200 leading-relaxed text-base sm:text-lg md:text-xl">
             {article.sections.slice(2).map((sec, idx) => (
-              <div key={idx} className="space-y-3">
+              <div key={idx} id={`sec-${idx + 3}`} className="space-y-3">
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1E36] dark:text-white pt-2">
                   {sec.heading}
                 </h2>
@@ -731,10 +825,10 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
               </h4>
             )}
 
-            {/* Conteúdo do Comentário */}
-            <p className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed mb-4">
+            {/* Conteúdo do Comentário em blockquote */}
+            <blockquote className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed mb-4 border-l-4 border-[#FF6B00] pl-4 italic">
               {currentReview.comment}
-            </p>
+            </blockquote>
 
             {/* Rodapé do Review com Útil + Controles de Navegação */}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
@@ -814,9 +908,9 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         </section>
 
         {/* ========================================================================= */}
-        {/* 9. CARD REPETIDO NO FINAL DO ARTIGO                                       */}
+        {/* 9. CARROSSEL COMPARATIVO / CARD NO FINAL DO ARTIGO                        */}
         {/* ========================================================================= */}
-        {renderProductBuyCard('bottom-card')}
+        {renderComparativeCarousel('bottom-card')}
 
         {/* Botão Voltar */}
         <div className="pt-2 text-center">
