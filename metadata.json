@@ -1,0 +1,6 @@
+{
+  "name": "Te Achei - Recomendações e Reviews",
+  "description": "Encontre os melhores produtos para a sua casa com avaliações detalhadas, comparativos e guias de compra.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
