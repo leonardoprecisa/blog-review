@@ -54,10 +54,17 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
   const [category, setCategory] = useState<string>(article.product?.category || 'cozinha');
   const [price, setPrice] = useState(article.product?.price || 'R$ 22,90');
   const [productUrl, setProductUrl] = useState(article.productUrl || 'https://mercadolivre.com.br');
-  const [imageUrl, setImageUrl] = useState(
-    article.product?.images?.[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg'
-  );
-  const [isHostingMainImg, setIsHostingMainImg] = useState(false);
+  const [postImages, setPostImages] = useState<string[]>(() => {
+    const imgs = Array.isArray(article.product?.images)
+      ? article.product.images.filter((img) => typeof img === 'string' && img.trim().length > 0)
+      : [];
+    return imgs.length > 0
+      ? Array.from(new Set(imgs))
+      : ['/assets/aistudio/airfryer_hero_1794240942459.jpg'];
+  });
+  const [newPostImageUrl, setNewPostImageUrl] = useState('');
+  const [hostingPostImgIdx, setHostingPostImgIdx] = useState<number | 'all' | 'new' | null>(null);
+  const imageUrl = postImages[0] || '/assets/aistudio/airfryer_hero_1794240942459.jpg';
 
   // Caixa de Seleção do Índice Retrátil Automático
   const [generateToc, setGenerateToc] = useState<boolean>(
@@ -309,7 +316,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
         shortTitle: article.product?.shortTitle || title.trim(),
         price: price.trim(),
         category: category as any,
-        images: [imageUrl, ...(article.product?.images?.slice(1) || [])],
+        images: postImages,
         originalUrl: productUrl.trim(),
       },
     };
@@ -324,7 +331,7 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
       category,
       price,
       productUrl,
-      imageUrl,
+      postImages,
       generateToc,
       comparativeProducts,
       mainContent,
@@ -532,16 +539,16 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
               />
             </div>
 
-            {/* Subtitle / Review em 1 Minuto */}
+            {/* Meta Descrição / SEO (Schema.org) */}
             <div className="space-y-1">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Resumo Rápido ("Review em 1 Minuto")
+                Meta Descrição / Subtítulo SEO (Schema.org)
               </label>
               <textarea
-                rows={3}
+                rows={2}
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Resumo direto do produto exibido no bloco destacado de Review em 1 Minuto..."
+                placeholder="Resumo direto usado nos metadados de busca e Schema.org (não cria caixa no topo)..."
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-orange-500 transition-colors"
               />
             </div>
@@ -928,44 +935,146 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                 </select>
               </div>
 
-              {/* Imagem do Produto (Hospedagem Ativa) */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  Imagem Principal (Hospedagem Ativa):
-                </label>
-                <div className="w-full aspect-16/10 rounded-xl overflow-hidden bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2 flex items-center justify-center">
-                  <img
-                    src={imageUrl}
-                    alt={`Foto do produto ${title}`}
-                    className="w-full h-full object-contain"
-                  />
+              {/* Caixa de Imagens Pertencentes ao Post */}
+              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    Imagens do Post ({postImages.length}):
+                  </label>
+                  {postImages.some((u) => !u.startsWith('/uploads/') && !u.startsWith('/assets/')) && (
+                    <button
+                      type="button"
+                      disabled={hostingPostImgIdx !== null}
+                      onClick={async () => {
+                        setHostingPostImgIdx('all');
+                        const hostedAll = await Promise.all(
+                          postImages.map((u) => handleHostExternalImage(u))
+                        );
+                        setPostImages(Array.from(new Set(hostedAll)));
+                        setHostingPostImgIdx(null);
+                      }}
+                      className="px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                      title="Baixar e hospedar todas as imagens externas do post"
+                    >
+                      {hostingPostImgIdx === 'all' ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <UploadCloud className="w-3 h-3" />
+                      )}
+                      <span>Hospedar Todas</span>
+                    </button>
+                  )}
                 </div>
+
+                {/* Grade com todas as imagens pertencentes ao post */}
+                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                  {postImages.map((img, idx) => {
+                    const isLocalHosted = img.startsWith('/uploads/') || img.startsWith('/assets/');
+                    return (
+                      <div
+                        key={`${img}-${idx}`}
+                        className="group relative rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 flex flex-col"
+                      >
+                        <div className="aspect-square w-full p-1 flex items-center justify-center relative">
+                          <img
+                            src={img}
+                            alt={`Foto do produto ${title} (${idx + 1})`}
+                            className="w-full h-full object-contain"
+                          />
+                          {idx === 0 && (
+                            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#FF6B00] text-white text-[9px] font-extrabold uppercase">
+                              Capa
+                            </span>
+                          )}
+                          {postImages.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPostImages((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="absolute top-1 right-1 p-1 rounded bg-rose-600/90 text-white opacity-90 hover:opacity-100 cursor-pointer"
+                              title="Remover imagem do post"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="px-1 pb-1 flex items-center justify-between gap-1 text-[9px]">
+                          {idx !== 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPostImages((prev) => {
+                                  const target = prev[idx];
+                                  return [target, ...prev.filter((_, i) => i !== idx)];
+                                })
+                              }
+                              className="flex-1 py-0.5 rounded bg-slate-200 dark:bg-slate-700 hover:bg-orange-500 hover:text-white font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                              title="Definir como imagem principal (capa)"
+                            >
+                              Capa
+                            </button>
+                          ) : (
+                            <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 px-0.5">
+                              {isLocalHosted ? 'Hospedada' : 'Externa'}
+                            </span>
+                          )}
+                          {!isLocalHosted && (
+                            <button
+                              type="button"
+                              disabled={hostingPostImgIdx !== null}
+                              onClick={async () => {
+                                setHostingPostImgIdx(idx);
+                                const hosted = await handleHostExternalImage(img);
+                                setPostImages((prev) =>
+                                  prev.map((item, i) => (i === idx ? hosted : item))
+                                );
+                                setHostingPostImgIdx(null);
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                              title="Hospedar esta imagem"
+                            >
+                              {hostingPostImgIdx === idx ? '...' : 'Hosp.'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Adicionar nova imagem à caixa do post */}
                 <div className="flex items-center gap-1.5">
                   <input
                     type="url"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="URL da imagem"
+                    value={newPostImageUrl}
+                    onChange={(e) => setNewPostImageUrl(e.target.value)}
+                    placeholder="Adicionar URL de foto ao post..."
                     className="flex-1 px-2.5 py-1.5 text-[11px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-orange-500"
                   />
                   <button
                     type="button"
-                    disabled={isHostingMainImg}
+                    disabled={!newPostImageUrl.trim() || hostingPostImgIdx !== null}
                     onClick={async () => {
-                      setIsHostingMainImg(true);
-                      const hosted = await handleHostExternalImage(imageUrl);
-                      setImageUrl(hosted);
-                      setIsHostingMainImg(false);
+                      const raw = newPostImageUrl.trim();
+                      if (!raw) return;
+                      setHostingPostImgIdx('new');
+                      const hosted = await handleHostExternalImage(raw);
+                      setPostImages((prev) =>
+                        prev.includes(hosted) ? prev : [...prev, hosted]
+                      );
+                      setNewPostImageUrl('');
+                      setHostingPostImgIdx(null);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                    title="Baixar e hospedar imagem no servidor interno do app"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0B1E36] hover:bg-[#132E52] disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                    title="Adicionar e hospedar imagem na galeria do post"
                   >
-                    {isHostingMainImg ? (
+                    {hostingPostImgIdx === 'new' ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
-                      <UploadCloud className="w-3 h-3" />
+                      <Plus className="w-3 h-3" />
                     )}
-                    <span>Hospedar</span>
+                    <span>Adicionar</span>
                   </button>
                 </div>
               </div>
@@ -1056,89 +1165,82 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
 
       {activeTab === 'preview' && (
         <div className="p-5 sm:p-8 max-w-3xl mx-auto space-y-6">
-          {/* 1. Carrossel Horizontal no Topo */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              1. Carrossel Horizontal de Produtos (Topo)
-            </span>
-            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-              {comparativeProducts.map((cp, idx) => (
-                <div
-                  key={cp.id || idx}
-                  className="shrink-0 w-[44%] min-w-[155px] max-w-[220px] snap-start rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-xs"
-                >
-                  <div className="h-32 bg-slate-50 dark:bg-slate-800 relative">
-                    <img
-                      src={cp.imageUrl}
-                      alt={`Foto do produto ${cp.name}`}
-                      className="w-full h-full object-cover"
-                    />
-                    {cp.badge && (
-                      <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#0B1E36] text-white text-[10px] font-bold">
-                        {cp.badge}
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-3 space-y-1.5">
-                    <div className="text-xs font-bold text-[#0B1E36] dark:text-white line-clamp-2">
-                      {cp.name}
-                    </div>
-                    <div className="text-sm font-extrabold text-[#FF6B00]">{cp.price}</div>
-                    <span className="block text-center py-1.5 px-2 rounded-full bg-[#FF6B00] text-white text-[11px] font-extrabold">
-                      {ctaText}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Título limpo no topo (sem H1) */}
+          <div className="text-2xl sm:text-3xl font-extrabold text-[#0B1E36] dark:text-white leading-tight">
+            {title}
           </div>
 
-          {/* 2. Título limpo (sem H1) + Review em 1 Minuto */}
-          <div className="space-y-3">
-            <div className="text-2xl font-extrabold text-[#0B1E36] dark:text-white leading-tight">
-              {title}
-            </div>
-            <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border-2 border-orange-300 dark:border-orange-800 space-y-2.5">
-              <span className="text-xs font-black uppercase text-orange-700 dark:text-orange-400">
-                ⚡ Review em 1 Minuto
-              </span>
-              <p className="text-lg text-slate-800 dark:text-slate-100 leading-relaxed">
-                {summary}
-              </p>
-              <a
-                href={productUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#FF6B00] text-white font-bold text-xs"
+          {/* Carrossel Horizontal no Topo (sem texto de Comparativo Rápido) */}
+          <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+            {comparativeProducts.map((cp, idx) => (
+              <div
+                key={cp.id || idx}
+                className="shrink-0 w-[44%] min-w-[155px] max-w-[220px] snap-start rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col justify-between shadow-xs"
               >
-                <span>{ctaText}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
+                <div className="h-32 bg-slate-50 dark:bg-slate-800 relative">
+                  <img
+                    src={cp.imageUrl}
+                    alt={`Foto do produto ${cp.name}`}
+                    className="w-full h-full object-cover"
+                  />
+                  {cp.badge && (
+                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#0B1E36] text-white text-[10px] font-bold">
+                      {cp.badge}
+                    </span>
+                  )}
+                </div>
+                <div className="p-3 space-y-1.5">
+                  <div className="text-xs font-bold text-[#0B1E36] dark:text-white line-clamp-2">
+                    {cp.name}
+                  </div>
+                  <div className="text-sm font-extrabold text-[#FF6B00]">{cp.price}</div>
+                  <span className="block text-center py-1.5 px-2 rounded-full bg-[#FF6B00] text-white text-[11px] font-extrabold">
+                    {ctaText}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
 
-          {/* 3. Índice Retrátil */}
+          {/* Menu Índice tipo Botão Sanduíche no Canto Esquerdo Pequeno */}
           {generateToc && (
-            <details className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-              <summary className="text-sm font-bold text-[#0B1E36] dark:text-white cursor-pointer">
-                📑 Índice do Artigo (Toque para navegar)
-              </summary>
-              <ul className="mt-2 pl-5 list-disc text-sm text-blue-600 dark:text-blue-400 space-y-1">
-                <li>Review em 1 Minuto</li>
-                <li>Galeria de Fotos ({currentYear})</li>
-                <li>Análise e Especificações</li>
-              </ul>
-            </details>
+            <div className="text-left">
+              <details className="inline-block text-left">
+                <summary className="list-none inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B1E36] text-white text-xs font-bold cursor-pointer select-none shadow-xs">
+                  <span className="inline-flex flex-col gap-[3px] w-3.5">
+                    <span className="block h-[2px] bg-white rounded-full" />
+                    <span className="block h-[2px] bg-[#FF6B00] rounded-full" />
+                    <span className="block h-[2px] bg-white rounded-full" />
+                  </span>
+                  <span>Índice</span>
+                </summary>
+                <div className="mt-2 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 min-w-[230px]">
+                  <ul className="pl-4 list-disc text-xs sm:text-sm text-blue-600 dark:text-blue-400 space-y-1 font-semibold">
+                    <li>Galeria de Fotos ({currentYear})</li>
+                    <li>Análise e Especificações</li>
+                    <li>Ficha Técnica e Veredito</li>
+                    <li>Opiniões de Compradores</li>
+                  </ul>
+                </div>
+              </details>
+            </div>
           )}
 
-          {/* 4. Foto + Selo 2026 */}
+          {/* Galeria de Fotos do Post + Selo 2026 */}
           <div className="space-y-2">
-            <div className="w-full h-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 flex items-center justify-center">
-              <img
-                src={imageUrl}
-                alt={`Foto do produto ${title}`}
-                className="w-full h-full object-contain"
-              />
+            <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
+              {postImages.map((img, idx) => (
+                <div
+                  key={idx}
+                  className="shrink-0 w-[85%] max-w-md h-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2 flex items-center justify-center snap-center"
+                >
+                  <img
+                    src={img}
+                    alt={`Foto do produto ${title}`}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              ))}
             </div>
             <span className="inline-block px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold">
               📅 Atualizado em {currentYear}
@@ -1149,7 +1251,36 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
             {mainContent}
           </div>
 
-          {/* 10. Prévia dos Comentários em Blockquote */}
+          {/* Ficha Técnica + Veredito Abaixo da Ficha Técnica */}
+          {liveArticleData.specs && liveArticleData.specs.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="text-base font-extrabold text-[#0B1E36] dark:text-white">
+                Ficha Técnica Oficial
+              </h4>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden bg-white dark:bg-slate-900 text-xs sm:text-sm">
+                {liveArticleData.specs.map((spec, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-2.5">
+                    <span className="font-semibold text-slate-500">{spec.label}</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-right">{spec.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Veredito abaixo da Ficha Técnica */}
+          {finalVerdict.trim() && (
+            <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/60 space-y-1.5">
+              <h4 className="text-sm font-extrabold text-[#0B1E36] dark:text-white">
+                🛡️ Veredito Te.Achei
+              </h4>
+              <p className="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
+                {finalVerdict}
+              </p>
+            </div>
+          )}
+
+          {/* Comentários em Blockquote */}
           {customerReviews.length > 0 && (
             <div className="pt-4 space-y-3 border-t border-slate-200 dark:border-slate-800">
               <h4 className="text-sm font-bold text-[#0B1E36] dark:text-white">
@@ -1165,6 +1296,20 @@ export const ArticleEditor: React.FC<ArticleEditorProps> = ({
                   </div>
                   <p className="text-slate-600 dark:text-slate-300">{rev.comment}</p>
                 </blockquote>
+              ))}
+            </div>
+          )}
+
+          {/* Palavras-Chave no final do artigo */}
+          {liveArticleData.keywords && liveArticleData.keywords.length > 0 && (
+            <div className="pt-3 flex flex-wrap gap-2 justify-center">
+              {liveArticleData.keywords.map((kw, i) => (
+                <span
+                  key={i}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"
+                >
+                  #{kw}
+                </span>
               ))}
             </div>
           )}

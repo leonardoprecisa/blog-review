@@ -407,9 +407,6 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
     }
     return (
       <section key={keyLabel} className="space-y-2.5">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Comparativo Rápido
-        </div>
         <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
           {comparativeList.map((cp) => (
             <div
@@ -506,41 +503,46 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 space-y-8">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8 space-y-6">
         {/* ========================================================================= */}
-        {/* 1. CARROSSEL COMPARATIVO / CARD DO PRODUTO (NO TOPO)                      */}
+        {/* 1. TÍTULO NO TOPO                                                         */}
         {/* ========================================================================= */}
-        {renderComparativeCarousel('top-card')}
-
-        {/* ========================================================================= */}
-        {/* 2. TÍTULO E SUBTÍTULO                                                     */}
-        {/* ========================================================================= */}
-        <header className="space-y-3 text-left">
+        <header className="space-y-2 text-left">
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0B1E36] dark:text-white leading-[1.2] tracking-tight">
             {article?.title || item.title}
           </h1>
-
-          <p className="text-lg sm:text-xl text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
-            {article?.summary || item.summary}
-          </p>
         </header>
 
-        {/* Índice Retrátil Automático (quando ativado e houver seções) */}
+        {/* ========================================================================= */}
+        {/* 2. CARROSSEL COMPARATIVO / CARD DO PRODUTO (LOGO ABAIXO DO TÍTULO)        */}
+        {/* ========================================================================= */}
+        {renderComparativeCarousel('top-card')}
+
+        {/* Índice Retrátil tipo Botão Sanduíche no Canto Esquerdo Pequeno */}
         {article?.generateToc !== false && article?.sections && article.sections.length > 0 && (
-          <details className="rounded-2xl bg-white dark:bg-[#131F33] border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
-            <summary className="text-sm sm:text-base font-extrabold text-[#0B1E36] dark:text-white cursor-pointer select-none">
-              Índice do Conteúdo (Toque para expandir)
-            </summary>
-            <ol className="mt-3 pl-5 list-decimal space-y-1.5 text-sm sm:text-base font-medium text-slate-600 dark:text-slate-300">
-              {article.sections.map((s, idx) => (
-                <li key={idx}>
-                  <a href={`#sec-${idx + 1}`} className="hover:text-[#FF6B00] transition-colors">
-                    {s.heading}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </details>
+          <div className="text-left">
+            <details className="inline-block max-w-full text-left">
+              <summary className="list-none inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B1E36] text-white text-xs font-bold cursor-pointer select-none shadow-xs">
+                <span className="inline-flex flex-col gap-[3px] w-3.5">
+                  <span className="block h-[2px] bg-white rounded-full" />
+                  <span className="block h-[2px] bg-[#FF6B00] rounded-full" />
+                  <span className="block h-[2px] bg-white rounded-full" />
+                </span>
+                <span>Índice</span>
+              </summary>
+              <div className="mt-2 rounded-2xl bg-white dark:bg-[#131F33] border border-slate-200 dark:border-slate-800 p-4 shadow-sm min-w-[240px]">
+                <ol className="pl-5 list-decimal space-y-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
+                  {article.sections.map((s, idx) => (
+                    <li key={idx}>
+                      <a href={`#sec-${idx + 1}`} className="hover:text-[#FF6B00] transition-colors">
+                        {s.heading}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </details>
+          </div>
         )}
 
         {/* ========================================================================= */}
@@ -743,6 +745,19 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
           </section>
         )}
 
+        {/* Veredito Te.Achei (Abaixo da Ficha Técnica) */}
+        {(article?.finalVerdict || item.expertVerdict) && (
+          <section className="p-5 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200 dark:border-orange-900/60 space-y-2">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0B1E36] dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-orange-500" />
+              <span>Veredito Te.Achei</span>
+            </h3>
+            <p className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
+              {article?.finalVerdict || item.expertVerdict}
+            </p>
+          </section>
+        )}
+
         {/* FAQs */}
         {article?.faqs && article.faqs.length > 0 && (
           <section className="space-y-3 pt-2">
@@ -767,17 +782,6 @@ export const BlogPostView: React.FC<BlogPostViewProps> = ({
             </div>
           </section>
         )}
-
-        {/* Veredito Te.Achei */}
-        <section className="p-5 rounded-2xl bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200 dark:border-orange-900/60 space-y-2">
-          <h3 className="text-base sm:text-lg font-extrabold text-[#0B1E36] dark:text-white flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-orange-500" />
-            <span>Veredito Te.Achei</span>
-          </h3>
-          <p className="text-base sm:text-lg text-slate-700 dark:text-slate-200 leading-relaxed">
-            {article?.finalVerdict || item.expertVerdict}
-          </p>
-        </section>
 
         {/* ========================================================================= */}
         {/* 7. COMENTÁRIOS DE COMPRADORES (CARROSSEL ROLAGEM AUTOMÁTICA, ACIMA DAS     */}

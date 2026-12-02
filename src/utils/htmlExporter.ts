@@ -184,8 +184,7 @@ function renderComparativeCarouselHtml(
     .join('\n');
 
   return `
-  <div ${sectionId ? `id="${escapeHtml(sectionId)}"` : ''} style="margin: 18px 0 24px 0;">
-    <div style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-bottom: 10px;">Comparativo Rápido — Deslize para ver opções (${items.length})</div>
+  <div ${sectionId ? `id="${escapeHtml(sectionId)}"` : ''} style="margin: 12px 0 22px 0;">
     <div style="display: flex; overflow-x: auto; gap: 12px; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding: 4px 2px 12px 2px;">
       ${cardsHtml}
     </div>
@@ -217,9 +216,11 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   const faqs = Array.isArray(article.faqs) ? article.faqs.filter((f) => f.question && f.answer) : [];
   const reviews = Array.isArray(article.customerReviews) ? article.customerReviews : [];
 
-  // Índice Retrátil Automático (<details><summary>)
+  const finalVerdict = (article.finalVerdict || '').trim();
+  const keywords = Array.isArray(article.keywords) ? article.keywords.filter(Boolean) : [];
+
+  // Índice Retrátil Automático tipo botão sanduíche no canto esquerdo pequeno (<details><summary>)
   const tocLinks: { href: string; label: string }[] = [
-    { href: '#resumo-rapido', label: 'Review em 1 Minuto' },
     { href: '#fotos-produto', label: `Galeria de Fotos (${currentYear})` },
   ];
   sections.forEach((sec, idx) => {
@@ -230,6 +231,9 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   }
   if (specs.length > 0 || geoList.length > 0) {
     tocLinks.push({ href: '#ficha-tecnica', label: 'Ficha Técnica e Informações no Brasil' });
+  }
+  if (finalVerdict) {
+    tocLinks.push({ href: '#veredito-final', label: 'Veredito Final' });
   }
   if (faqs.length > 0) {
     tocLinks.push({ href: '#perguntas-frequentes', label: 'Perguntas Frequentes (FAQ)' });
@@ -242,18 +246,29 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   const tocHtml =
     article.generateToc !== false
       ? `
-  <!-- 3. ÍNDICE RETRÁTIL AUTOMÁTICO -->
-  <details style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 14px; padding: 14px 18px; margin: 0 0 24px 0;">
-    <summary style="font-size: 18px; font-weight: 800; color: #0b1e36; cursor: pointer; outline: none;">📑 Índice do Artigo (Toque para navegar)</summary>
-    <ul style="margin: 14px 0 4px 0; padding-left: 20px; list-style-type: disc;">
-      ${tocLinks
-        .map(
-          (item) =>
-            `<li style="font-size: 18px; line-height: 1.6; margin-bottom: 6px;"><a href="${escapeHtml(item.href)}" style="color: #0f4c81; text-decoration: underline; font-weight: 600;">${escapeHtml(item.label)}</a></li>`
-        )
-        .join('\n      ')}
-    </ul>
-  </details>`
+  <!-- ÍNDICE RETRÁTIL BOTÃO SANDUÍCHE (CANTO ESQUERDO PEQUENO) -->
+  <div style="margin: 0 0 18px 0; text-align: left;">
+    <details style="display: inline-block; max-width: 100%; text-align: left;">
+      <summary style="list-style: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; background: #0b1e36; color: #ffffff; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; box-shadow: 0 2px 6px rgba(11, 30, 54, 0.16);">
+        <span style="display: inline-flex; flex-direction: column; gap: 3px; width: 15px;">
+          <span style="display: block; height: 2px; background: #ffffff; border-radius: 2px;"></span>
+          <span style="display: block; height: 2px; background: #ff6b00; border-radius: 2px;"></span>
+          <span style="display: block; height: 2px; background: #ffffff; border-radius: 2px;"></span>
+        </span>
+        <span>Índice</span>
+      </summary>
+      <div style="margin-top: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 16px; min-width: 240px;">
+        <ul style="margin: 0; padding-left: 18px; list-style-type: disc;">
+          ${tocLinks
+            .map(
+              (item) =>
+                `<li style="font-size: 16px; line-height: 1.55; margin-bottom: 6px;"><a href="${escapeHtml(item.href)}" style="color: #0f4c81; text-decoration: underline; font-weight: 600;">${escapeHtml(item.label)}</a></li>`
+            )
+            .join('\n          ')}
+        </ul>
+      </div>
+    </details>
+  </div>`
       : '';
 
   // Galeria de Fotos + Selo 2026
@@ -374,11 +389,21 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   </div>`
       : '';
 
+  // Veredito Final (abaixo da Ficha Técnica)
+  const verdictHtml = finalVerdict
+    ? `
+  <!-- VEREDITO FINAL (ABAIXO DA FICHA TÉCNICA) -->
+  <div id="veredito-final" style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 18px 20px; margin: 18px 0 28px 0;">
+    <div style="font-size: 18px; font-weight: 800; color: #0b1e36; margin-bottom: 8px;">🛡️ Veredito Te.Achei</div>
+    <p style="font-size: 20px; line-height: 1.6; color: #1e293b; margin: 0;">${escapeHtml(finalVerdict)}</p>
+  </div>`
+    : '';
+
   // 9. Perguntas Frequentes (FAQ)
   const faqHtml =
     faqs.length > 0
       ? `
-  <!-- 9. PERGUNTAS FREQUENTES (FAQ) -->
+  <!-- PERGUNTAS FREQUENTES (FAQ) -->
   <div id="perguntas-frequentes" style="margin: 28px 0;">
     <h2 style="font-size: 25px; font-weight: 800; color: #0b1e36; margin: 0 0 14px 0;">Perguntas Frequentes</h2>
     ${faqs
@@ -397,7 +422,7 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   const reviewsHtml =
     reviews.length > 0
       ? `
-  <!-- 10. COMENTÁRIOS DE CLIENTES (BLOCKQUOTE) -->
+  <!-- COMENTÁRIOS DE CLIENTES (BLOCKQUOTE) -->
   <div id="comentarios-clientes" style="margin: 28px 0;">
     <h2 style="font-size: 25px; font-weight: 800; color: #0b1e36; margin: 0 0 14px 0;">Opiniões de Compradores</h2>
     ${reviews
@@ -413,45 +438,58 @@ export function compileCleanBloggerHtml(article: GeneratedArticle, baseUrl?: str
   </div>`
       : '';
 
-  // 12. JSON-LD oculto
+  // Palavras-Chave no final do artigo
+  const keywordsHtml =
+    keywords.length > 0
+      ? `
+  <!-- PALAVRAS-CHAVE NO FINAL DO ARTIGO -->
+  <div id="palavras-chave" style="margin: 22px 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
+    ${keywords
+      .map(
+        (kw) =>
+          `<span style="display: inline-block; padding: 7px 13px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 14px; font-weight: 700; color: #334155;">#${escapeHtml(kw)}</span>`
+      )
+      .join('\n    ')}
+  </div>`
+      : '';
+
+  // JSON-LD oculto
   const jsonLdObj = buildArticleJsonLd(article, baseUrl);
   const safeJsonLd = JSON.stringify(jsonLdObj, null, 2).replace(/<\/script/gi, '<\\/script');
 
   return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 780px; margin: 0 auto; color: #1e293b; line-height: 1.6;">
-  <!-- 1. CARROSSEL HORIZONTAL DE PRODUTOS (INÍCIO) -->
+  <!-- TÍTULO NO TOPO (SEM H1) -->
+  <div style="font-size: 28px; font-weight: 800; line-height: 1.25; color: #0b1e36; margin: 8px 0 12px 0;">${escapeHtml(article.title)}</div>
+
+  <!-- CARROSSEL HORIZONTAL DE PRODUTOS (INÍCIO) -->
   ${renderComparativeCarouselHtml(carouselItems, globalCta, altText)}
 
-  <!-- 2. CABEÇALHO (SEM H1) E REVIEW EM 1 MINUTO -->
-  <div style="font-size: 28px; font-weight: 800; line-height: 1.25; color: #0b1e36; margin: 18px 0 14px 0;">${escapeHtml(article.title)}</div>
-
-  <div id="resumo-rapido" style="background: #fff7ed; border: 2px solid #fdba74; border-radius: 16px; padding: 18px 20px; margin: 0 0 22px 0;">
-    <div style="font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #c2410c; margin-bottom: 8px;">⚡ Review em 1 Minuto</div>
-    <p style="font-size: 20px; line-height: 1.6; color: #1e293b; margin: 0 0 14px 0;">${escapeHtml(article.summary)}</p>
-    <a href="${escapeHtml(mainUrl)}" target="_blank" rel="noopener noreferrer nofollow" style="display: inline-block; background: #ff6b00; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 800; padding: 12px 22px; border-radius: 999px;">${escapeHtml(globalCta)}</a>
-  </div>
   ${tocHtml}
   ${galleryHtml}
 
-  <!-- 5. CONTEÚDO EDITORIAL - PARTE 1 -->
+  <!-- CONTEÚDO EDITORIAL - PARTE 1 -->
   ${part1Html}
 
   ${staticCenterCardHtml}
 
-  <!-- 7. CONTINUAÇÃO DO CONTEÚDO + PRÓS E CONTRAS -->
+  <!-- CONTINUAÇÃO DO CONTEÚDO + PRÓS E CONTRAS -->
   ${part2Html}
   ${prosConsHtml}
 
-  <!-- 8. FICHA TÉCNICA + SELOS GEO BRASIL -->
+  <!-- FICHA TÉCNICA + SELOS GEO BRASIL + VEREDITO -->
   ${specsHtml}
   ${geoHtml}
+  ${verdictHtml}
 
   ${faqHtml}
   ${reviewsHtml}
 
-  <!-- 11. CARROSSEL HORIZONTAL DE PRODUTOS (FINAL) -->
+  <!-- CARROSSEL HORIZONTAL DE PRODUTOS (FINAL) -->
   ${renderComparativeCarouselHtml(carouselItems, globalCta, altText, 'oferta-final')}
 
-  <!-- 12. SCRIPTS OCULTOS (SCHEMA.ORG JSON-LD) -->
+  ${keywordsHtml}
+
+  <!-- SCRIPTS OCULTOS (SCHEMA.ORG JSON-LD) -->
   <script type="application/ld+json">
 ${safeJsonLd}
   </script>
